@@ -196,6 +196,8 @@ export function parseNotifyBody(
  * TalkAction.Mute performs no SIP signaling and no media operation; it is only
  * surfaced to the application via the onTalkEvent callback.
  *
+ * To resume, the session description handler must support the `hold` option, as the web one does.
+ *
  * @param session - The session to apply the action to
  * @param action - The talk action (only TalkAction.Talk triggers SIP signaling)
  * @param requestDelegate - Delegate for the re-INVITE. Not called if a ringing call is accepted.
@@ -219,9 +221,10 @@ export async function applyTalkAction(
     }
   } else if (session.state === SessionState.Established) {
     // Session is established - send re-INVITE with sendrecv to resume from hold
+    const sessionDescriptionHandlerOptions = { ...session.sessionDescriptionHandlerOptions, hold: false };
     await session.invite({
-      sessionDescriptionHandlerOptions: session.sessionDescriptionHandlerOptions,
-      sessionDescriptionHandlerModifiers: [resumeModifier],
+      sessionDescriptionHandlerOptions,
+      sessionDescriptionHandlerModifiers: [], // replaces a holdModifier the application may have set
       requestDelegate
     });
   }
@@ -280,6 +283,8 @@ export function holdModifier(description: RTCSessionDescriptionInit): Promise<RT
  * Only acts when the session is Established; all other states are a no-op
  * (hold in ringing/dialing/terminated states must not execute).
  *
+ * The session description handler must support the `hold` option, as the web one does.
+ *
  * @param session - The session to apply the action to
  * @param requestDelegate - Delegate for the re-INVITE
  */
@@ -287,9 +292,10 @@ export async function applyHoldAction(session: Session, requestDelegate?: Outgoi
   if (session.state !== SessionState.Established) {
     return;
   }
+  const sessionDescriptionHandlerOptions = { ...session.sessionDescriptionHandlerOptions, hold: true };
   await session.invite({
-    sessionDescriptionHandlerOptions: session.sessionDescriptionHandlerOptions,
-    sessionDescriptionHandlerModifiers: [holdModifier],
+    sessionDescriptionHandlerOptions,
+    sessionDescriptionHandlerModifiers: [], // replaces a resumeModifier the application may have set
     requestDelegate
   });
 }

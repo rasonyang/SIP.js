@@ -206,12 +206,18 @@ enum HoldAction {
   accepted or refused it, pass a `requestDelegate` with `onAccept` and
   `onReject`. When `applyTalkAction` accepts a ringing call there is no
   re-INVITE, so the delegate is not called.
+- Both set the `hold` option of the session description handler and clear the
+  modifiers set for re-INVITEs. They need a handler which supports the option,
+  as the web one does; a custom handler which does not is neither held nor
+  resumed.
 - `holdModifier` / `resumeModifier`
-  - SDP direction modifiers used by the actions above. Note: `resumeModifier`
-    rewrites *every* `sendonly`/`inactive` attribute; a media section that was
-    originally one-way for reasons unrelated to hold is also rewritten. If your
-    application needs to preserve such directions, manage hold via the session
-    description handler's `hold` option instead (see `SimpleUser.hold()`).
+  - SDP direction modifiers, no longer used by the actions above. An application
+    which holds calls itself should use the `hold` option instead (see
+    `SimpleUser.hold()`): modifiers are applied to the descriptions of the peer
+    as well as to our own, so a re-INVITE which the peer sends during or after
+    the hold is answered with the wrong direction, and the call may end on
+    resume. Moreover, `resumeModifier` rewrites *every* `sendonly`/`inactive`
+    attribute, also of a media section that was one-way for other reasons.
 
 ## Complete Example
 
