@@ -7,10 +7,8 @@ import {
   handleRemoteControlNotification,
   handleRemoteControlNotify,
   applyTalkAction,
-  applyHoldAction,
-  holdModifier,
-  resumeModifier
-} from "../../../../lib/api/broadsoft/remote-control.js";
+  applyHoldAction
+} from "../../../../lib/extensions/broadsoft/remote-control.js";
 import { parseCallInfoHeader } from "../../../../lib/extensions/broadsoft/call-info-parser.js";
 import {
   parseEventHeader,
@@ -20,6 +18,7 @@ import {
   parseNotifyBodyFromNotification,
   isBroadSoftNotification
 } from "../../../../lib/extensions/broadsoft/notify-parser.js";
+import { holdModifier, resumeModifier } from "../../../../lib/extensions/broadsoft/sdp-modifiers.js";
 import { BroadSoftEvent, TalkAction, HoldAction } from "../../../../lib/extensions/broadsoft/types.js";
 import { SessionTerminatedError } from "../../../../lib/api/exceptions/session-terminated.js";
 import { Invitation } from "../../../../lib/api/invitation.js";

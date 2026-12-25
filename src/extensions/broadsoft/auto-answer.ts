@@ -4,12 +4,12 @@
  * Handles automatic answering of calls based on Call-Info header with answer-after parameter.
  */
 
-import { Invitation } from "../invitation.js";
-import { SessionTerminatedError } from "../exceptions/session-terminated.js";
-import { InvitationAcceptOptions } from "../invitation-accept-options.js";
-import { SessionState } from "../session-state.js";
-import { getAutoAnswerDelay, hasAutoAnswer } from "../../extensions/broadsoft/call-info-parser.js";
-import { AutoAnswerOptions } from "../../extensions/broadsoft/types.js";
+import { Invitation } from "../../api/invitation.js";
+import { SessionTerminatedError } from "../../api/exceptions/session-terminated.js";
+import { InvitationAcceptOptions } from "../../api/invitation-accept-options.js";
+import { SessionState } from "../../api/session-state.js";
+import { getAutoAnswerDelay, hasAutoAnswer } from "./call-info-parser.js";
+import { AutoAnswerOptions } from "./types.js";
 
 /**
  * Maximum timer delay in milliseconds (2^31 - 1).
