@@ -13,7 +13,7 @@ import { IncomingNotifyRequest } from "../../core/messages/methods/notify.js";
 import { OutgoingRequestDelegate } from "../../core/messages/outgoing-request.js";
 import { pauseSendingWhileHeld } from "./hold-media.js";
 import { NotifyMessageLike, parseBodyFromMessage, parseEventFromMessage } from "./notify-parser.js";
-import { BroadSoftEvent, HoldNotifyBody, RemoteControlOptions, TalkAction, TalkNotifyBody } from "./types.js";
+import { BroadSoftEvent, RemoteControlOptions, TalkAction } from "./types.js";
 
 /**
  * Shared implementation for handling a BroadSoft remote control NOTIFY.
@@ -43,12 +43,10 @@ async function handleRemoteControlMessage(
 
   // Handle talk events
   if (notifyBody.event === BroadSoftEvent.Talk) {
-    const talkBody = notifyBody as TalkNotifyBody;
-
     // Invoke callback
     if (options.onTalkEvent) {
       try {
-        options.onTalkEvent(talkBody.action);
+        options.onTalkEvent(notifyBody.action);
       } catch (e) {
         options.logger?.warn(`[BroadSoft] onTalkEvent callback threw: ${e}`);
       }
@@ -56,7 +54,7 @@ async function handleRemoteControlMessage(
 
     // Apply SIP signaling per BroadSoft spec
     try {
-      await applyTalkAction(session, talkBody.action);
+      await applyTalkAction(session, notifyBody.action);
     } catch (e) {
       options.logger?.error(`[BroadSoft] Error applying talk action: ${e}`);
     }
@@ -65,24 +63,19 @@ async function handleRemoteControlMessage(
   }
 
   // Handle hold events
-  if (notifyBody.event === BroadSoftEvent.Hold) {
-    const holdBody = notifyBody as HoldNotifyBody;
-    if (options.onHoldEvent) {
-      try {
-        options.onHoldEvent(holdBody.action);
-      } catch (e) {
-        options.logger?.warn(`[BroadSoft] onHoldEvent callback threw: ${e}`);
-      }
-    }
+  if (options.onHoldEvent) {
     try {
-      await applyHoldAction(session);
+      options.onHoldEvent(notifyBody.action);
     } catch (e) {
-      options.logger?.error(`[BroadSoft] Error applying hold action: ${e}`);
+      options.logger?.warn(`[BroadSoft] onHoldEvent callback threw: ${e}`);
     }
-    return true;
   }
-
-  return false;
+  try {
+    await applyHoldAction(session);
+  } catch (e) {
+    options.logger?.error(`[BroadSoft] Error applying hold action: ${e}`);
+  }
+  return true;
 }
 
 /** The options for a re-INVITE which holds or resumes. Those the application has set are kept. */

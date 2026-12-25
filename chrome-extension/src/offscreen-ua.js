@@ -12,7 +12,7 @@
 import { UserAgent, Registerer, Inviter, Messager } from '@sip/api/index';
 import { SessionState } from '@sip/api/session-state';
 import { defaultSessionDescriptionHandlerFactory } from '@sip/platform/web/index';
-import * as BroadSoft from '@sip/api/broadsoft/index';
+import * as BroadSoft from '@sip/extensions/broadsoft/index';
 
 console.log('[OffscreenUA] Module loading...');
 

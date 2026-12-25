@@ -49,7 +49,7 @@ export function parseCallInfoHeader(headerValue: string): CallInfoHeader | undef
       params[trimmed] = true;
     } else {
       const key = trimmed.substring(0, equalIndex).trim();
-      let value: string | number = trimmed.substring(equalIndex + 1).trim();
+      let value = trimmed.substring(equalIndex + 1).trim();
 
       // Remove quotes if present
       if (value.startsWith('"') && value.endsWith('"')) {
@@ -67,7 +67,7 @@ export function parseCallInfoHeader(headerValue: string): CallInfoHeader | undef
         }
       } else {
         // Try to parse as number, otherwise keep as string
-        const numValue = parseFloat(value as string);
+        const numValue = parseFloat(value);
         params[key] = isNaN(numValue) ? value : numValue;
       }
     }
@@ -85,18 +85,11 @@ export function parseCallInfoHeader(headerValue: string): CallInfoHeader | undef
 export function extractCallInfoHeaders(request: IncomingRequestMessage): CallInfoHeader[] {
   const headers: CallInfoHeader[] = [];
 
-  try {
-    const callInfoHeaders = request.getHeaders("call-info");
-
-    for (const headerValue of callInfoHeaders) {
-      const parsed = parseCallInfoHeader(headerValue);
-      if (parsed) {
-        headers.push(parsed);
-      }
+  for (const headerValue of request.getHeaders("call-info")) {
+    const parsed = parseCallInfoHeader(headerValue);
+    if (parsed) {
+      headers.push(parsed);
     }
-  } catch (e) {
-    // Header not present or parse error
-    return headers;
   }
 
   return headers;
