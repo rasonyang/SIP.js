@@ -1,5 +1,7 @@
 _SpecRunner.html
+.DS_Store
 npm-debug.log
+sip.js-*.tgz
 node_modules/
 dist/
 lib/
