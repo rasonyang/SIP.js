@@ -1,18 +1,25 @@
-<!-- OPENSPEC:START -->
-# OpenSpec Instructions
+# SIP.js fork
 
-These instructions are for AI assistants working in this project.
+A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own, with extensions for BroadSoft and FreeSWITCH.
 
-Always open `@/openspec/AGENTS.md` when the request:
-- Mentions planning or proposals (words like proposal, spec, change, plan)
-- Introduces new capabilities, breaking changes, architecture shifts, or big performance/security work
-- Sounds ambiguous and you need the authoritative spec before coding
+## Layout
 
-Use `@/openspec/AGENTS.md` to learn:
-- How to create and apply change proposals
-- Spec format and conventions
-- Project structure and guidelines
+- `src/core`: SIP messages, transactions and dialogs
+- `src/api`: the public API (`UserAgent`, `Session`, `Invitation`) and the BroadSoft extension
+- `src/platform/web`: WebRTC, the WebSocket transport, `SessionManager` and `SimpleUser`
+- `test`: Jasmine specs, with fakes in `test/support`
+- `chrome-extension`: a separate project which builds from `../src`
+- `lib`, `dist` and `src/grammar/pegjs/dist` are generated. Do not edit them.
 
-Keep this managed block so 'openspec update' can refresh the instructions.
+## Commands
 
-<!-- OPENSPEC:END -->
+- `npm run build` lints and writes `lib/`.
+- `npm test` runs all specs in headless Chrome. They import from `lib/`, so build first.
+
+## Rules
+
+- Keep the public API compatible, including paths such as `sip.js/lib/api/...`, which applications import directly.
+- No runtime dependencies, and no side effects on import.
+- Keep the difference from upstream small: do not reformat or tidy up code which the change does not need.
+- A bug fix comes with a spec which fails without it.
+- `main` takes pull requests only, and the check `test` must be green. For releases see `RELEASE.md`.

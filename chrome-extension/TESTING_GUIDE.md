@@ -556,9 +556,7 @@ fs_cli -x "sofia profile internal restart"
 After successful manual testing:
 
 1. **Document test results** in IMPLEMENTATION_STATUS.md
-2. **Mark Section 9 tasks as complete** in tasks.md
-3. **Consider creating** automated test scripts (optional)
-4. **Update OpenSpec proposal** if any issues found
+2. **Consider creating** automated test scripts (optional)
 
 ## Quick Reference
 
