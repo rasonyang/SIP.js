@@ -6,10 +6,11 @@ import {
   RequestPendingError,
   Session,
   SessionDescriptionHandler,
+  SessionInviteOptions,
   SessionState
 } from "../../../lib/api/index.js";
 import { URI } from "../../../lib/grammar/index.js";
-import { OutgoingRequestDelegate, SignalingState } from "../../../lib/core/index.js";
+import { IncomingResponse, OutgoingRequestDelegate, SignalingState } from "../../../lib/core/index.js";
 import { EmitterSpy, makeEmitterSpy } from "../../support/api/emitter-spy.js";
 import { connectUserFake, makeUserFake, UserFake } from "../../support/api/user-fake.js";
 import { soon } from "../../support/api/utils.js";
@@ -864,6 +865,146 @@ describe("API Session In-Dialog", () => {
               }
               expect(invitation.dialog.signalingState).toEqual(SignalingState.Stable);
             });
+          });
+        });
+
+        describe("Re-INVITE refused or not sent leaves the session as it was...", () => {
+          const modifier = (description: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> =>
+            Promise.resolve(description);
+          const before = {
+            sessionDescriptionHandlerModifiers: [modifier],
+            sessionDescriptionHandlerOptions: { constraints: { audio: true } }
+          };
+          const change = {
+            sessionDescriptionHandlerModifiers: [],
+            sessionDescriptionHandlerOptions: { constraints: {} }
+          };
+          let session: Session;
+          let herSdh: jasmine.SpyObj<Required<SessionDescriptionHandler>>;
+          let hisSdh: jasmine.SpyObj<Required<SessionDescriptionHandler>>;
+
+          function reinvite(from: Session, options: SessionInviteOptions = {}): Promise<string> {
+            return new Promise((resolve) => {
+              const requestDelegate = {
+                onAccept: (): void => resolve("accepted"),
+                onReject: (response: IncomingResponse): void => resolve(`refused ${response.message.statusCode}`)
+              };
+              from.invite({ ...options, requestDelegate }).catch((error: Error) => resolve(error.message));
+            });
+          }
+
+          async function microtasks(): Promise<void> {
+            for (let i = 0; i < 50; i++) {
+              await Promise.resolve();
+            }
+          }
+
+          function refuseOnce(): void {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (hisSdh as any).getDescriptionRejectOnce = true;
+          }
+
+          function expectUnchanged(): void {
+            expect(session.sessionDescriptionHandlerModifiersReInvite).toEqual([modifier]);
+            expect(session.sessionDescriptionHandlerOptionsReInvite).toEqual({ constraints: { audio: true } });
+            expect(session.state).toBe(SessionState.Established);
+          }
+
+          beforeEach(async () => {
+            session = inviter;
+            herSdh = inviter.sessionDescriptionHandler as jasmine.SpyObj<Required<SessionDescriptionHandler>>;
+            hisSdh = invitation.sessionDescriptionHandler as jasmine.SpyObj<Required<SessionDescriptionHandler>>;
+            expect(await reinvite(session, before)).toBe("accepted");
+            herSdh.rollbackDescription.calls.reset();
+          });
+
+          for (const withoutSdp of [false, true]) {
+            describe(withoutSdp ? "without SDP" : "with SDP", () => {
+              it("refused, and the next one may be sent from inside onReject", async () => {
+                refuseOnce();
+                const next = await new Promise<string>((resolve) => {
+                  const onReject = (): void => {
+                    expectUnchanged();
+                    expect(herSdh.rollbackDescription).toHaveBeenCalledTimes(withoutSdp ? 0 : 1);
+                    resolve(reinvite(session, { withoutSdp }));
+                  };
+                  session.invite({ ...change, withoutSdp, requestDelegate: { onReject } });
+                });
+                expect(next).toBe("accepted");
+              });
+
+              it("timed out", async () => {
+                bob.transport.receiveDropOnce();
+                const outcome = reinvite(session, { ...change, withoutSdp });
+                await bob.transport.waitReceived();
+                jasmine.clock().tick(32000);
+                expect(await outcome).toBe("refused 408");
+                expectUnchanged();
+                expect(await reinvite(session, { withoutSdp })).toBe("accepted");
+              });
+
+              it("not sent as the ACK of the peer is outstanding", async () => {
+                alice.transportSendSpy.and.callFake(() => Promise.resolve()); // the 200 never arrives
+                invitation.invite();
+                await alice.transport.waitReceived();
+                await microtasks();
+                expect(alice.transportSendSpy.calls.mostRecent().args).toEqual(SIP_200);
+                expect(await reinvite(session, { ...change, withoutSdp })).toBe(
+                  "There is an ongoing re-INVITE server transaction."
+                );
+                expectUnchanged();
+                expect(herSdh.rollbackDescription).toHaveBeenCalledTimes(withoutSdp ? 0 : 1);
+                alice.transportSendSpy.and.callThrough();
+              });
+            });
+          }
+
+          it("no offer, so nothing of its own to roll back", async () => {
+            herSdh.getDescription.and.returnValue(Promise.reject(new Error("No offer.")));
+            expect(await reinvite(session, change)).toBe("No offer.");
+            expectUnchanged();
+            expect(herSdh.rollbackDescription).not.toHaveBeenCalled();
+          });
+
+          it("refused, with a session description handler which has no rollback", async () => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (herSdh as any).rollbackDescription = undefined;
+            refuseOnce();
+            expect(await reinvite(session, change)).toBe("refused 488");
+            expectUnchanged();
+          });
+
+          it("refused, and a re-INVITE of the peer waits for the rollback", async () => {
+            let rolledBack = (): void => fail("No rollback.");
+            herSdh.rollbackDescription.and.returnValue(new Promise<void>((resolve) => (rolledBack = resolve)));
+            refuseOnce();
+            const outcome = reinvite(session, change);
+            await alice.transport.waitReceived(); // 488
+            herSdh.setDescription.calls.reset();
+            herSdh.setDescription.and.returnValue(Promise.resolve());
+            herSdh.getDescription.and.returnValue(
+              Promise.resolve({ contentType: "application/sdp", body: "SDP ANSWER" })
+            );
+            const outcomeOfPeer = reinvite(invitation);
+            await alice.transport.waitReceived(); // INVITE
+            await microtasks();
+            expect(herSdh.setDescription).not.toHaveBeenCalled();
+            rolledBack();
+            expect(await outcome).toBe("refused 488");
+            expect(await outcomeOfPeer).toBe("accepted");
+            expect(herSdh.setDescription.calls.mostRecent().args[2]).toEqual([modifier]);
+          });
+
+          it("a refused re-INVITE of the peer leaves her offer alone which is about to be sent", async () => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (herSdh as any).getDescriptionHoldOnce = true;
+            const outcome = reinvite(session, change);
+            expect(await reinvite(invitation)).toBe("refused 488");
+            expect(herSdh.rollbackDescription).not.toHaveBeenCalled();
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (herSdh as any).getDescriptionRelease();
+            expect(await outcome).toBe("accepted");
+            expect(session.state).toBe(SessionState.Established);
           });
         });
 

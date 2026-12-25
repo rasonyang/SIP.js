@@ -102,6 +102,8 @@ export abstract class Session {
   private pendingReinvite = false;
   /** True if there is an incoming re-INVITE ACK request outstanding. */
   private pendingReinviteAck = false;
+  /** Defined while an outgoing re-INVITE which was refused or not sent is being undone. */
+  private reinviteUndo: Promise<void> | undefined;
   /** Dialogs session description handler. */
   private _sessionDescriptionHandler: SessionDescriptionHandler | undefined;
   /** SDH modifiers for the initial INVITE transaction. */
@@ -425,6 +427,42 @@ export abstract class Session {
     }
     this.pendingReinvite = true;
 
+    const priorModifiers = this._sessionDescriptionHandlerModifiersReInvite;
+    const priorOptions = this._sessionDescriptionHandlerOptionsReInvite;
+
+    // If a re-INVITE is refused or cannot be sent, "the session parameters MUST
+    // remain unchanged, as if no re-INVITE had been issued".
+    // https://tools.ietf.org/html/rfc3261#section-14.1
+    const undo = (rollbackOffer: boolean): Promise<void> => {
+      this._sessionDescriptionHandlerModifiersReInvite = priorModifiers;
+      this._sessionDescriptionHandlerOptionsReInvite = priorOptions;
+      let rollback = Promise.resolve();
+      if (rollbackOffer) {
+        rollback = this.rollbackOffer().catch((error: Error) => {
+          // No way to recover, so terminate session and mark as failed.
+          this.logger.error("Failed to rollback offer of re-INVITE");
+          this.logger.error(error.message);
+          // A BYE should only be sent if session is not already terminated.
+          // For example, a BYE may be sent/received while re-INVITE is outstanding.
+          // Note that the ACK was already sent by the transaction, so just need to send BYE.
+          if (this.state !== SessionState.Terminated) {
+            if (!this.dialog) {
+              throw new Error("Dialog undefined.");
+            }
+            const extraHeaders: Array<string> = [];
+            extraHeaders.push("Reason: " + this.getReasonHeaderValue(500, "Internal Server Error"));
+            this.dialog.bye(undefined, { extraHeaders });
+            this.stateTransition(SessionState.Terminated);
+          }
+        });
+      }
+      this.reinviteUndo = rollback.then(() => {
+        this.pendingReinvite = false;
+        this.reinviteUndo = undefined;
+      });
+      return this.reinviteUndo;
+    };
+
     // Modifiers and options for initial INVITE transaction
     if (options.sessionDescriptionHandlerModifiers) {
       this.sessionDescriptionHandlerModifiersReInvite = options.sessionDescriptionHandlerModifiers;
@@ -525,36 +563,11 @@ export abstract class Session {
       },
       onReject: (response): void => {
         this.logger.warn("Received a non-2xx response to re-INVITE");
-        this.pendingReinvite = false;
-        if (options.withoutSdp) {
+        undo(!options.withoutSdp).then(() => {
           if (options.requestDelegate && options.requestDelegate.onReject) {
             options.requestDelegate.onReject(response);
           }
-        } else {
-          this.rollbackOffer()
-            .catch((error: Error) => {
-              // No way to recover, so terminate session and mark as failed.
-              this.logger.error("Failed to rollback offer on non-2xx response to re-INVITE");
-              this.logger.error(error.message);
-              // A BYE should only be sent if session is not already terminated.
-              // For example, a BYE may be sent/received while re-INVITE is outstanding.
-              // Note that the ACK was already sent by the transaction, so just need to send BYE.
-              if (this.state !== SessionState.Terminated) {
-                if (!this.dialog) {
-                  throw new Error("Dialog undefined.");
-                }
-                const extraHeaders: Array<string> = [];
-                extraHeaders.push("Reason: " + this.getReasonHeaderValue(500, "Internal Server Error"));
-                this.dialog.bye(undefined, { extraHeaders });
-                this.stateTransition(SessionState.Terminated);
-              }
-            })
-            .then(() => {
-              if (options.requestDelegate && options.requestDelegate.onReject) {
-                options.requestDelegate.onReject(response);
-              }
-            });
-        }
+        });
       },
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       onTrying: (response): void => {
@@ -569,11 +582,16 @@ export abstract class Session {
 
     // Just send an INVITE with no sdp...
     if (options.withoutSdp) {
-      if (!this.dialog) {
-        this.pendingReinvite = false;
-        throw new Error("Dialog undefined.");
+      try {
+        if (!this.dialog) {
+          throw new Error("Dialog undefined.");
+        }
+        return Promise.resolve(this.dialog.invite(delegate, requestOptions));
+      } catch (error) {
+        return undo(false).then(() => {
+          throw error;
+        });
       }
-      return Promise.resolve(this.dialog.invite(delegate, requestOptions));
     }
 
     // Get an offer and send it in an INVITE
@@ -581,10 +599,12 @@ export abstract class Session {
       sessionDescriptionHandlerOptions: this.sessionDescriptionHandlerOptionsReInvite,
       sessionDescriptionHandlerModifiers: this.sessionDescriptionHandlerModifiersReInvite
     };
+    // If getting the offer fails, any offer there is belongs to a re-INVITE of the peer.
+    let offerApplied = false;
     return this.getOffer(offerOptions)
       .then((offerBody) => {
+        offerApplied = true;
         if (!this.dialog) {
-          this.pendingReinvite = false;
           throw new Error("Dialog undefined.");
         }
         requestOptions.body = offerBody;
@@ -593,8 +613,9 @@ export abstract class Session {
       .catch((error: Error) => {
         this.logger.error(error.message);
         this.logger.error("Failed to send re-INVITE");
-        this.pendingReinvite = false;
-        throw error;
+        return undo(offerApplied).then(() => {
+          throw error;
+        });
       });
   }
 
@@ -947,7 +968,10 @@ export abstract class Session {
       sessionDescriptionHandlerOptions: this.sessionDescriptionHandlerOptionsReInvite,
       sessionDescriptionHandlerModifiers: this.sessionDescriptionHandlerModifiersReInvite
     };
-    this.generateResponseOfferAnswerInDialog(options)
+    const responseBody = this.reinviteUndo
+      ? this.reinviteUndo.then(() => this.generateResponseOfferAnswerInDialog(options))
+      : this.generateResponseOfferAnswerInDialog(options);
+    responseBody
       .then((body) => {
         const outgoingResponse = request.accept({ statusCode: 200, extraHeaders, body });
         if (this.delegate && this.delegate.onInvite) {
@@ -961,8 +985,8 @@ export abstract class Session {
           throw new Error("Dialog undefined.");
         }
         this.logger.error(this.dialog.signalingState);
-        // If we don't have a local/remote offer...
-        if (this.dialog.signalingState === SignalingState.Stable) {
+        // If we don't have a local/remote offer, or it is the one of our own re-INVITE which is about to be sent...
+        if (this.dialog.signalingState === SignalingState.Stable || this.pendingReinvite) {
           const outgoingResponse = request.reject({ statusCode: 488 }); // Not Acceptable Here
           if (this.delegate && this.delegate.onInvite) {
             this.delegate.onInvite(request.message, outgoingResponse.message, 488);

@@ -1427,10 +1427,12 @@ export class SessionManager {
     //    - May optionally be set via constructor option.
     //    - May optionally be set via options passed to Session.invite().
 
-    const sessionDescriptionHandlerOptions =
-      session.sessionDescriptionHandlerOptionsReInvite as SessionDescriptionHandlerOptions;
-    sessionDescriptionHandlerOptions.hold = hold;
-    session.sessionDescriptionHandlerOptionsReInvite = sessionDescriptionHandlerOptions;
+    // Passed to Session.invite() instead of being set directly, so that it restores the prior options on failure.
+    const sessionDescriptionHandlerOptions: SessionDescriptionHandlerOptions = {
+      ...session.sessionDescriptionHandlerOptionsReInvite,
+      hold
+    };
+    options.sessionDescriptionHandlerOptions = sessionDescriptionHandlerOptions;
 
     // Preemptively and optimistically set held state (but do not call delegate).
     const managedSession = this.sessionManaged(session);
