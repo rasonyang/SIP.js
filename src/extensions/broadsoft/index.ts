@@ -61,7 +61,7 @@ export * from "./types.js";
 export { parseCallInfoHeader, extractCallInfoHeaders, getAutoAnswerDelay, hasAutoAnswer } from "./call-info-parser.js";
 
 // Export auto-answer utilities
-export { AutoAnswerHandle, handleAutoAnswer, shouldAutoAnswer } from "../../api/broadsoft/auto-answer.js";
+export { AutoAnswerHandle, handleAutoAnswer, shouldAutoAnswer } from "./auto-answer.js";
 
 // Export NOTIFY parsing utilities
 export {
@@ -78,7 +78,8 @@ export {
   applyTalkAction,
   handleRemoteControlNotify,
   handleRemoteControlNotification,
-  applyHoldAction,
-  holdModifier,
-  resumeModifier
-} from "../../api/broadsoft/remote-control.js";
+  applyHoldAction
+} from "./remote-control.js";
+
+// Export SDP modifiers
+export { holdModifier, resumeModifier } from "./sdp-modifiers.js";

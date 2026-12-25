@@ -335,9 +335,9 @@ Use the "Clear Log" button to reset the log.
 ## Additional Resources
 
 - [FREESWITCH.md](./FREESWITCH.md) - FreeSWITCH configuration details
-- [BroadSoft Extensions Documentation](../src/api/broadsoft/README.md)
+- [BroadSoft Extensions Documentation](../src/extensions/broadsoft/README.md)
 - [Example Code](../examples/broadsoft-extensions.ts)
-- [Unit Tests](../test/spec/api/broadsoft/)
+- [Unit Tests](../test/spec/extensions/broadsoft/)
 
 ## Support
 

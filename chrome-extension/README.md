@@ -324,7 +324,7 @@ This is a reference implementation. For SIP.js library contributions, see the ma
 ## Links
 
 - [SIP.js Documentation](https://sipjs.com/)
-- [BroadSoft Extensions README](../src/api/broadsoft/README.md)
+- [BroadSoft Extensions README](../src/extensions/broadsoft/README.md)
 - [FreeSWITCH](https://freeswitch.org/)
 - [Chrome Extension Manifest V3](https://developer.chrome.com/docs/extensions/mv3/)
 - [Chrome Extension Autoupdate](https://developer.chrome.com/docs/extensions/mv3/autoupdate/)

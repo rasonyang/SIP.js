@@ -4,25 +4,16 @@
  * Handles NOTIFY events for remote control operations (Event: talk, Event: hold).
  */
 
+import { Invitation } from "../../api/invitation.js";
+import { Notification } from "../../api/notification.js";
+import { Session } from "../../api/session.js";
+import { SessionDescriptionHandlerOptions } from "../../api/session-description-handler.js";
+import { SessionState } from "../../api/session-state.js";
 import { IncomingNotifyRequest } from "../../core/messages/methods/notify.js";
 import { OutgoingRequestDelegate } from "../../core/messages/outgoing-request.js";
-import { Invitation } from "../invitation.js";
-import { Notification } from "../notification.js";
-import { Session } from "../session.js";
-import { SessionDescriptionHandlerOptions } from "../session-description-handler.js";
-import { SessionState } from "../session-state.js";
-import {
-  NotifyMessageLike,
-  parseBodyFromMessage,
-  parseEventFromMessage
-} from "../../extensions/broadsoft/notify-parser.js";
-import {
-  BroadSoftEvent,
-  HoldNotifyBody,
-  RemoteControlOptions,
-  TalkAction,
-  TalkNotifyBody
-} from "../../extensions/broadsoft/types.js";
+import { pauseSendingWhileHeld } from "./hold-media.js";
+import { NotifyMessageLike, parseBodyFromMessage, parseEventFromMessage } from "./notify-parser.js";
+import { BroadSoftEvent, HoldNotifyBody, RemoteControlOptions, TalkAction, TalkNotifyBody } from "./types.js";
 
 /**
  * Shared implementation for handling a BroadSoft remote control NOTIFY.
@@ -104,48 +95,6 @@ function reinviteOptions(session: Session, hold: boolean): SessionDescriptionHan
   return options;
 }
 
-/** The peer connections which pauseSendingWhileHeld() watches. */
-const watched = new WeakSet<RTCPeerConnection>();
-
-/**
- * Sends no media while the call is held, and sends again as soon as it is not, whoever resumes the call.
- *
- * A held call is `sendonly`, so the microphone would be sent to the peer. The tracks are left alone, since whether they
- * are enabled is how the application mutes.
- */
-function pauseSendingWhileHeld(session: Session): void {
-  // Only the web session description handler has a peer connection.
-  const handler = session.sessionDescriptionHandler as { peerConnection?: RTCPeerConnection } | undefined;
-  const peerConnection = handler?.peerConnection;
-  if (!peerConnection || watched.has(peerConnection)) {
-    return;
-  }
-  const update = (): void => {
-    if (peerConnection.signalingState !== "stable") {
-      return;
-    }
-    // If the re-INVITE has been refused, the session has restored the prior options by now.
-    const hold = (session.sessionDescriptionHandlerOptionsReInvite as { hold?: boolean }).hold === true;
-    peerConnection.getTransceivers().forEach(({ sender, currentDirection }) => {
-      // The application may have resumed the call with resumeModifier, which leaves the option in force.
-      const held = hold && currentDirection !== "sendrecv";
-      const parameters = sender.getParameters();
-      parameters.encodings.forEach((encoding) => (encoding.active = !held));
-      sender.setParameters(parameters).catch((error: Error) => {
-        session.userAgent
-          .getLogger("sip.BroadSoft")
-          .warn(`Failed to ${held ? "pause" : "resume"} sending: ${error.message}`);
-      });
-    });
-    if (!hold) {
-      peerConnection.removeEventListener("signalingstatechange", update);
-      watched.delete(peerConnection);
-    }
-  };
-  peerConnection.addEventListener("signalingstatechange", update);
-  watched.add(peerConnection);
-}
-
 /**
  * Apply a talk action to a session according to BroadSoft specification
  *
@@ -191,53 +140,6 @@ export async function applyTalkAction(
     });
   }
   // For other states (Establishing, Terminating, Terminated), do nothing
-}
-
-/**
- * SDP modifier for resuming a call from hold: sendonly → sendrecv, inactive → recvonly.
- *
- * @remarks
- * The transformation is applied to every direction attribute in the description
- * (session-level and media-level). A media section that was *originally* sendonly
- * for reasons unrelated to hold (e.g. a one-way stream) is also rewritten to
- * sendrecv. The `hold` option of the web session description handler does not
- * preserve such directions either.
- */
-export function resumeModifier(description: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> {
-  if (!description.sdp) {
-    return Promise.resolve(description);
-  }
-
-  let sdp = description.sdp;
-
-  sdp = sdp.replace(/a=sendonly\r\n/g, "a=sendrecv\r\n");
-  sdp = sdp.replace(/a=inactive\r\n/g, "a=recvonly\r\n");
-
-  return Promise.resolve({
-    type: description.type,
-    sdp: sdp
-  });
-}
-
-/**
- * SDP modifier for placing a call on hold: sendrecv → sendonly, recvonly → inactive.
- *
- * If the description carries no direction attribute at all (implicit sendrecv),
- * an `a=sendonly` attribute is inserted after each media line, mirroring the
- * behavior of the platform web `holdModifier`.
- */
-export function holdModifier(description: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> {
-  if (!description.sdp) {
-    return Promise.resolve(description);
-  }
-  let sdp = description.sdp;
-  if (!/a=(sendrecv|sendonly|recvonly|inactive)/.test(sdp)) {
-    sdp = sdp.replace(/(m=[^\r]*\r\n)/g, "$1a=sendonly\r\n");
-  } else {
-    sdp = sdp.replace(/a=sendrecv\r\n/g, "a=sendonly\r\n");
-    sdp = sdp.replace(/a=recvonly\r\n/g, "a=inactive\r\n");
-  }
-  return Promise.resolve({ type: description.type, sdp });
 }
 
 /**
