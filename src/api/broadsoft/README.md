@@ -198,10 +198,14 @@ enum HoldAction {
 
 **Manual control functions:**
 
-- `applyTalkAction(session: Session, action: TalkAction): Promise<void>`
+- `applyTalkAction(session: Session, action: TalkAction, requestDelegate?: OutgoingRequestDelegate): Promise<void>`
   - Manually apply a talk action (accept a ringing Invitation / resume re-INVITE)
-- `applyHoldAction(session: Session): Promise<void>`
+- `applyHoldAction(session: Session, requestDelegate?: OutgoingRequestDelegate): Promise<void>`
   - Manually apply a hold action (hold re-INVITE; no-op unless Established)
+- Both resolve when the re-INVITE has been sent. To learn whether the peer
+  accepted or refused it, pass a `requestDelegate` with `onAccept` and
+  `onReject`. When `applyTalkAction` accepts a ringing call there is no
+  re-INVITE, so the delegate is not called.
 - `holdModifier` / `resumeModifier`
   - SDP direction modifiers used by the actions above. Note: `resumeModifier`
     rewrites *every* `sendonly`/`inactive` attribute; a media section that was

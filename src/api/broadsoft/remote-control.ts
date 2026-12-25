@@ -5,6 +5,7 @@
  */
 
 import { IncomingNotifyRequest } from "../../core/messages/methods/notify.js";
+import { OutgoingRequestDelegate } from "../../core/messages/outgoing-request.js";
 import { Invitation } from "../invitation.js";
 import { Notification } from "../notification.js";
 import { Session } from "../session.js";
@@ -197,8 +198,13 @@ export function parseNotifyBody(
  *
  * @param session - The session to apply the action to
  * @param action - The talk action (only TalkAction.Talk triggers SIP signaling)
+ * @param requestDelegate - Delegate for the re-INVITE. Not called if a ringing call is accepted.
  */
-export async function applyTalkAction(session: Session, action: TalkAction): Promise<void> {
+export async function applyTalkAction(
+  session: Session,
+  action: TalkAction,
+  requestDelegate?: OutgoingRequestDelegate
+): Promise<void> {
   // Only TalkAction.Talk triggers SIP signaling per BroadSoft spec
   if (action !== TalkAction.Talk) {
     return;
@@ -215,7 +221,8 @@ export async function applyTalkAction(session: Session, action: TalkAction): Pro
     // Session is established - send re-INVITE with sendrecv to resume from hold
     await session.invite({
       sessionDescriptionHandlerOptions: session.sessionDescriptionHandlerOptions,
-      sessionDescriptionHandlerModifiers: [resumeModifier]
+      sessionDescriptionHandlerModifiers: [resumeModifier],
+      requestDelegate
     });
   }
   // For other states (Establishing, Terminating, Terminated), do nothing
@@ -272,14 +279,18 @@ export function holdModifier(description: RTCSessionDescriptionInit): Promise<RT
  * Apply a hold action per BroadSoft spec: re-INVITE with a=sendonly.
  * Only acts when the session is Established; all other states are a no-op
  * (hold in ringing/dialing/terminated states must not execute).
+ *
+ * @param session - The session to apply the action to
+ * @param requestDelegate - Delegate for the re-INVITE
  */
-export async function applyHoldAction(session: Session): Promise<void> {
+export async function applyHoldAction(session: Session, requestDelegate?: OutgoingRequestDelegate): Promise<void> {
   if (session.state !== SessionState.Established) {
     return;
   }
   await session.invite({
     sessionDescriptionHandlerOptions: session.sessionDescriptionHandlerOptions,
-    sessionDescriptionHandlerModifiers: [holdModifier]
+    sessionDescriptionHandlerModifiers: [holdModifier],
+    requestDelegate
   });
 }
 

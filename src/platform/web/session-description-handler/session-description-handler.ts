@@ -45,6 +45,9 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
   private iceGatheringCompleteReject: RejectFunction | undefined;
   private localMediaStreamConstraints: MediaStreamConstraints | undefined;
   private onDataChannel: ((dataChannel: RTCDataChannel) => void) | undefined;
+  /** The direction of each transceiver before the most recent call to getDescription() changed it. */
+  private priorDirections: Array<RTCRtpTransceiverDirection> = [];
+  private rejectRollback: RejectFunction | undefined;
 
   /**
    * Constructor
@@ -205,6 +208,7 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
     }
     this._peerConnection.close();
     this._peerConnection = undefined;
+    this.rejectRollback && this.rejectRollback(new Error("Peer connection closed."));
   }
 
   /**
@@ -254,6 +258,8 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
     if (this._peerConnection === undefined) {
       return Promise.reject(new Error("Peer connection closed."));
     }
+    this.priorDirections = this._peerConnection.getTransceivers().map((transceiver) => transceiver.direction);
+
     // Callback on data channel creation
     this.onDataChannel = options?.onDataChannel;
 
@@ -319,6 +325,20 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
       this.iceGatheringCompleteResolve = undefined;
       this.iceGatheringCompleteReject = undefined;
     }
+  }
+
+  /**
+   * Rolls back the current local/remote offer to the prior stable state, media included.
+   * @remarks
+   * Does nothing if there is no offer to roll back.
+   */
+  public rollbackDescription(): Promise<void> {
+    this.logger.debug("SessionDescriptionHandler.rollbackDescription");
+    // The operations pending on a peer connection never settle once it is closed.
+    return Promise.race([
+      this.rollbackPeerConnection(),
+      new Promise<void>((resolve, reject) => (this.rejectRollback = reject))
+    ]);
   }
 
   /**
@@ -914,6 +934,87 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
       }
     });
     return this.iceGatheringCompletePromise;
+  }
+
+  /**
+   * Rolls back the offer applied to the peer connection, if any, and restores the media.
+   */
+  private async rollbackPeerConnection(): Promise<void> {
+    const peerConnection = this._peerConnection;
+    if (peerConnection === undefined) {
+      throw new Error("Peer connection closed.");
+    }
+    const signalingState = peerConnection.signalingState;
+    if (signalingState !== "have-local-offer" && signalingState !== "have-remote-offer") {
+      return;
+    }
+
+    const setDirections = (directions: Array<RTCRtpTransceiverDirection | null>): void => {
+      peerConnection.getTransceivers().forEach((transceiver, index) => {
+        const direction = directions[index];
+        if (direction && transceiver.direction !== "stopped") {
+          transceiver.direction = direction;
+        }
+      });
+    };
+    const currentDirections = peerConnection.getTransceivers().map((transceiver) => transceiver.currentDirection);
+
+    // A rollback does not restore the direction of the transceivers.
+    setDirections(this.priorDirections);
+
+    const local = peerConnection.currentLocalDescription;
+    const remote = peerConnection.currentRemoteDescription;
+    if (!local || !remote) {
+      return peerConnection.setLocalDescription({ type: "rollback" });
+    }
+
+    // If the offer stops the media section which carries the transport of the bundle, then Chromium fails to go back to the
+    // present transport in some of the steps below, and that breaks the peer connection for good.
+    const bundleTag = (description: RTCSessionDescription | null): string | undefined =>
+      /a=group:BUNDLE (\S+)/.exec(description?.sdp || "")?.[1];
+    const offer = peerConnection.pendingLocalDescription || peerConnection.pendingRemoteDescription;
+    const keepsTransport = !bundleTag(offer) || !bundleTag(local) || bundleTag(offer) === bundleTag(local);
+
+    // The DTLS roles have to remain what they are, so if the remote description was an offer it is given its role.
+    const remoteRole = /a=setup:active/.test(local.sdp) ? "passive" : "active";
+    const remoteSdp = remote.sdp.replace(/a=setup:actpass/g, `a=setup:${remoteRole}`);
+
+    // Chromium stops the playout when a local offer to hold is applied and a rollback does not start it again. Moreover,
+    // rolling back the first local offer of the side which answered the call drops the transport. So instead of rolling
+    // back, replace the offer by the current local description and answer it with the current remote description.
+    if (signalingState === "have-local-offer" && keepsTransport) {
+      try {
+        await peerConnection.setLocalDescription({
+          type: "offer",
+          sdp: local.sdp.replace(/a=setup:(active|passive)/g, "a=setup:actpass")
+        });
+        return await peerConnection.setRemoteDescription({ type: "answer", sdp: remoteSdp });
+      } catch (error) {
+        // For example, an offer which added a media section cannot be replaced by one without it.
+        this.logger.debug("SessionDescriptionHandler.rollbackPeerConnection - offer not replaced - " + error);
+      }
+    }
+
+    // Likewise Chromium stops sending when a remote offer to hold is applied and a rollback does not start it again.
+    // So roll back and then answer the current remote description, with the directions which are in effect.
+    await peerConnection.setLocalDescription({ type: "rollback" });
+    if (signalingState === "have-remote-offer" && !keepsTransport) {
+      return;
+    }
+    try {
+      await peerConnection.setRemoteDescription({ type: "offer", sdp: remoteSdp });
+      setDirections(currentDirections);
+      const answer = await peerConnection.createAnswer();
+      setDirections(this.priorDirections);
+      await peerConnection.setLocalDescription(answer);
+    } catch (error) {
+      // The offer is rolled back, so the call can go on. The next re-INVITE may bring back media which is missing.
+      this.logger.warn("SessionDescriptionHandler.rollbackPeerConnection - failed to restore the media - " + error);
+      setDirections(this.priorDirections);
+      if (peerConnection.signalingState !== "stable") {
+        await peerConnection.setLocalDescription({ type: "rollback" });
+      }
+    }
   }
 
   /**
