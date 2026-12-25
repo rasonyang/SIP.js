@@ -91,13 +91,15 @@ describe("Refused re-INVITE with the web session description handler", () => {
     return (session.sessionDescriptionHandler as SessionDescriptionHandler).peerConnection as RTCPeerConnection;
   }
 
-  /** Lets the answer to the next offer of the peer fail after that offer has been applied. */
-  function failNextAnswer(session: Session): void {
+  /** Lets creating an answer fail, after the offer of the peer has been applied. */
+  function failNextAnswer(session: Session, times = 1): void {
     const pc = peerConnection(session);
     const createAnswer = pc.createAnswer;
     pc.createAnswer = (): Promise<never> => {
       expect(pc.signalingState).toBe("have-remote-offer");
-      pc.createAnswer = createAnswer;
+      if (--times === 0) {
+        pc.createAnswer = createAnswer;
+      }
       return Promise.reject(new Error("No answer."));
     };
   }
@@ -142,6 +144,27 @@ describe("Refused re-INVITE with the web session description handler", () => {
     audio.push(element);
   }
 
+  /** Alice calls Bob. */
+  async function establishCall(
+    onSessionDescriptionHandler?: (sdh: SessionDescriptionHandler) => void
+  ): Promise<{ inviter: Inviter; invitation: Invitation }> {
+    connectUserFake(alice, bob);
+    const invited = new Promise<Invitation>((resolve) => (bob.userAgent.delegate = { onInvite: resolve }));
+    const inviter = new Inviter(alice.userAgent, bob.uri);
+    inviter.delegate = {
+      onSessionDescriptionHandler: (sdh) =>
+        onSessionDescriptionHandler && onSessionDescriptionHandler(sdh as SessionDescriptionHandler)
+    };
+    const established = new Promise<void>((resolve) =>
+      inviter.stateChange.addListener((state) => state === SessionState.Established && resolve())
+    );
+    await inviter.invite();
+    const invitation = await invited;
+    await invitation.accept();
+    await established;
+    return { inviter, invitation };
+  }
+
   beforeEach(async () => {
     audio = [];
     const options = {
@@ -178,16 +201,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
       }
 
       beforeEach(async () => {
-        connectUserFake(alice, bob);
-        const invited = new Promise<Invitation>((resolve) => (bob.userAgent.delegate = { onInvite: resolve }));
-        const inviter = new Inviter(alice.userAgent, bob.uri);
-        const established = new Promise<void>((resolve) =>
-          inviter.stateChange.addListener((state) => state === SessionState.Established && resolve())
-        );
-        await inviter.invite();
-        const invitation = await invited;
-        await invitation.accept();
-        await established;
+        const { inviter, invitation } = await establishCall();
         [me, peer, mine, theirs] =
           role === "placed" ? [inviter, invitation, alice, bob] : [invitation, inviter, bob, alice];
         play(me);
@@ -331,6 +345,52 @@ describe("Refused re-INVITE with the web session description handler", () => {
         expect(lastDirectionSent(mine, /^INVITE /)).toBe("sendrecv");
       });
 
+      it("goes on when the repair after the rollback fails too", async () => {
+        await reinvite(me, hold);
+        failNextAnswer(me, 2);
+        expect(await reinvite(peer)).toBe("refused 488");
+        expect(peerConnection(me).signalingState).toBe("stable");
+        expect(me.state).toBe(SessionState.Established);
+        expect(await reinvite(me, resume)).toBe("accepted");
+        expect(lastDirectionSent(mine, /^INVITE /)).toBe("sendrecv");
+        expect(await isHearing(me)).toBe(true);
+        expect(await isHearing(peer)).toBe(true);
+      });
+
+      // The signaling state changes four times: the offer is applied and rolled back, the previous one applied and answered.
+      for (const [own, change] of [
+        ["is sent", 1],
+        ["is sent", 2],
+        ["is sent", 3],
+        ["gets the camera", 3],
+        ["is sent", 4]
+      ]) {
+        it(`goes on when an own re-INVITE ${own} at change ${change} of refusing an offer of the peer`, async () => {
+          const video = { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } };
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+          let now = (): void => fail("Not waiting.");
+          const moment = new Promise<void>((resolve) => (now = resolve));
+          spyOn(navigator.mediaDevices, "getUserMedia").and.callFake(() => moment.then(() => stream));
+          let changes = 0;
+          let outcome: Promise<string> | undefined = own === "is sent" ? undefined : reinvite(me, video);
+          peerConnection(me).addEventListener("signalingstatechange", () => {
+            if (++changes === change) {
+              outcome = outcome || reinvite(me);
+              now();
+            }
+          });
+          failNextAnswer(me);
+          expect(await reinvite(peer)).toBe("refused 488");
+          expect(await inTime(outcome as Promise<string>)).not.toBe("none");
+          expect(me.state).toBe(SessionState.Established);
+          expect(peerConnection(me).signalingState).toBe("stable");
+          await sleep(300);
+          expect(await isHearing(me, 3000)).toBe(true);
+          expect(await isHearing(peer, 3000)).toBe(true);
+          expect(await reinvite(me, video)).toBe("accepted");
+        });
+      }
+
       it("rolls back an offer of the peer which cannot be answered while an own re-INVITE waits for the camera", async () => {
         const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
         let allowCamera = (): void => fail("The camera was not asked for.");
@@ -424,6 +484,49 @@ describe("Refused re-INVITE with the web session description handler", () => {
         expect(await outcome((delegate) => applyTalkAction(me, TalkAction.Talk, delegate))).toBe("refused");
         expect(await outcome((delegate) => applyTalkAction(me, TalkAction.Talk, delegate))).toBe("accepted");
       });
+    });
+  }
+
+  it("keeps the transport after a refused hold if the peer does not support BUNDLE", async () => {
+    filterSent(alice.transport, (message) => message.replace("a=group:BUNDLE", "a=xgrou:BUNDLE"));
+    const { inviter, invitation } = await establishCall();
+    play(inviter);
+    play(invitation);
+    expect(await isHearing(invitation, 3000)).toBe(true);
+    const pc = peerConnection(invitation);
+    const states: Array<string> = [];
+    pc.addEventListener("signalingstatechange", () => states.push(pc.signalingState));
+    refuseNext(bob.transport, 491);
+    expect(await reinvite(invitation, hold)).toBe("refused 491");
+    expect(states).toEqual(["have-local-offer", "stable"]); // the offer was replaced, and not rolled back
+    expect(await isHearing(invitation)).toBe(true);
+    expect(await isHearing(inviter)).toBe(true);
+  });
+
+  // The refusing side rolls back the offer of its peer, and the refused side its own.
+  for (const refused of ["placed", "answered"]) {
+    it(`goes on when an offer of the side that ${refused} the call which stops the first media section is refused`, async () => {
+      const { inviter, invitation } = await establishCall((sdh) => sdh.peerConnection?.addTransceiver("video"));
+      const [from, to] = refused === "placed" ? [inviter, invitation] : [invitation, inviter];
+      play(from);
+      play(to);
+      expect(await isHearing(from, 3000)).toBe(true);
+      const video = peerConnection(from)
+        .getTransceivers()
+        .find((transceiver) => transceiver.receiver.track.kind === "video");
+      expect(video?.mid).toBe("0");
+      video?.stop();
+      failNextAnswer(to);
+      expect(await reinvite(from)).toBe("refused 488");
+      for (const session of [from, to]) {
+        expect(session.state).toBe(SessionState.Established);
+        expect(peerConnection(session).signalingState).toBe("stable");
+      }
+      await sleep(300);
+      expect(await isHearing(from, 3000)).toBe(true);
+      expect(await isHearing(to, 3000)).toBe(true);
+      expect(await reinvite(to)).toBe("accepted");
+      expect(await reinvite(from)).toBe("accepted");
     });
   }
 

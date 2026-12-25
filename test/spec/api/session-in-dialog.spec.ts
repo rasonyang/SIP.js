@@ -995,6 +995,37 @@ describe("API Session In-Dialog", () => {
             expect(herSdh.setDescription.calls.mostRecent().args[2]).toEqual([modifier]);
           });
 
+          for (const isAnswered of [true, false]) {
+            it(`not sent as the peer got ahead, whose offer is ${isAnswered ? "" : "not "}answered`, async () => {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              (herSdh as any).getDescriptionHoldOnce = true;
+              const outcome = reinvite(session, change);
+              let answer = (): void => fail("Not asked for an answer.");
+              herSdh.setDescription.and.returnValue(Promise.resolve());
+              herSdh.getDescription.and.returnValue(
+                new Promise((resolve, reject) => {
+                  answer = (): void =>
+                    isAnswered
+                      ? resolve({ contentType: "application/sdp", body: "SDP ANSWER" })
+                      : reject(new Error("No answer."));
+                })
+              );
+              const outcomeOfPeer = reinvite(invitation);
+              await alice.transport.waitReceived(); // INVITE
+              await microtasks();
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              (herSdh as any).getDescriptionRelease();
+              expect(await outcome).toBe("There is an ongoing re-INVITE server transaction.");
+              expectUnchanged();
+              await expectAsync(session.invite()).toBeRejectedWithError(RequestPendingError);
+              expect(herSdh.rollbackDescription).not.toHaveBeenCalled(); // it would roll back the offer of the peer
+              answer();
+              expect(await outcomeOfPeer).toBe(isAnswered ? "accepted" : "refused 488");
+              expect(herSdh.rollbackDescription).toHaveBeenCalledTimes(isAnswered ? 0 : 1);
+              expectUnchanged();
+            });
+          }
+
           it("a refused re-INVITE of the peer leaves her offer alone which is about to be sent", async () => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             (herSdh as any).getDescriptionHoldOnce = true;

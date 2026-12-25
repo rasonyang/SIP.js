@@ -422,7 +422,8 @@ export abstract class Session {
     if (this.state !== SessionState.Established) {
       return Promise.reject(new Error(`Invalid session state ${this.state}`));
     }
-    if (this.pendingReinvite) {
+    // An offer of the peer which is being answered, or rolled back, must not be disturbed.
+    if (this.pendingReinvite || this.dialog?.signalingState === SignalingState.HaveRemoteOffer) {
       return Promise.reject(
         new RequestPendingError("Reinvite in progress. Please wait until complete, then try again.")
       );
@@ -438,9 +439,14 @@ export abstract class Session {
     const undo = (rollbackOffer: boolean): Promise<void> => {
       this._sessionDescriptionHandlerModifiersReInvite = priorModifiers;
       this._sessionDescriptionHandlerOptionsReInvite = priorOptions;
-      let rollback = Promise.resolve();
-      if (rollbackOffer) {
-        rollback = this.rollbackOffer().catch((error: Error) => {
+      // If an offer of the peer arrived before ours could be sent, it takes the place of ours. Should it not be
+      // possible to answer it, then onInviteRequest() rolls back whichever of the two has been applied.
+      if (!rollbackOffer || this.dialog?.signalingState === SignalingState.HaveRemoteOffer) {
+        this.pendingReinvite = false;
+        return Promise.resolve();
+      }
+      this.reinviteUndo = this.rollbackOffer()
+        .catch((error: Error) => {
           // No way to recover, so terminate session and mark as failed.
           this.logger.error("Failed to rollback offer of re-INVITE");
           this.logger.error(error.message);
@@ -456,12 +462,11 @@ export abstract class Session {
             this.dialog.bye(undefined, { extraHeaders });
             this.stateTransition(SessionState.Terminated);
           }
+        })
+        .then(() => {
+          this.pendingReinvite = false;
+          this.reinviteUndo = undefined;
         });
-      }
-      this.reinviteUndo = rollback.then(() => {
-        this.pendingReinvite = false;
-        this.reinviteUndo = undefined;
-      });
       return this.reinviteUndo;
     };
 
