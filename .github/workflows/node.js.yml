@@ -1,6 +1,3 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-nodejs-with-github-actions
-
 name: Node.js CI
 
 on:
@@ -9,25 +6,28 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
 jobs:
-  build:
-
+  # The ruleset of main requires a check with exactly this name.
+  test:
+    name: test
     runs-on: ubuntu-latest
-
-    timeout-minutes: 10
-
-    strategy:
-      matrix:
-        node-version: [16.x, 18.x]
-        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
+    timeout-minutes: 15
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v3
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
       with:
-        node-version: ${{ matrix.node-version }}
-        cache: 'npm'
+        node-version: 24
+        cache: npm
     - run: npm ci
-    - run: npm run build --if-present
+    - run: npm run build
     - run: npm test
+    - run: npm pack
+    - uses: actions/upload-artifact@v7
+      with:
+        name: package
+        path: sip.js-*.tgz
+        if-no-files-found: error
