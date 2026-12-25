@@ -1,7 +1,6 @@
 ![SIP.js Logo](https://sipjs.com/shared/img/logo.png "SIP.js")
 
-![Build Status](https://github.com/onsip/SIP.js/actions/workflows/node.js.yml/badge.svg)
-[![npm version](https://badge.fury.io/js/sip.js.svg)](https://badge.fury.io/js/sip.js)
+[![Build Status](https://github.com/rasonyang/SIP.js/actions/workflows/node.js.yml/badge.svg?branch=main)](https://github.com/rasonyang/SIP.js/actions/workflows/node.js.yml)
 
 # SIP Library for JavaScript
 
@@ -119,14 +118,11 @@ userAgent.start().then(() => {
 ```
 ## Installation
 
-Node module
-```sh
-npm install sip.js
-```
+This is a fork of [onsip/SIP.js](https://github.com/onsip/SIP.js) with versions of its own, see the [changelog](https://github.com/rasonyang/SIP.js/blob/main/CHANGELOG.md). It is not published to npm: `npm install sip.js` installs the original. The package is attached to each [release](https://github.com/rasonyang/SIP.js/releases):
 
- UMD bundle
-- Download [sipjs.com/download](https://sipjs.com/download)
-- CDN [jsDelivr.com](https://www.jsdelivr.com/package/npm/sip.js)
+```sh
+npm install https://github.com/rasonyang/SIP.js/releases/download/v0.22.0/sip.js-0.22.0.tgz
+```
 
 ## Building, Development and Testing
 

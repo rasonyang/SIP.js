@@ -1,86 +1,36 @@
-# How to version release SIP.js
+# How to release this fork
 
-On `main` branch...
+A release is a tag `v<major.minor.patch>` and a GitHub release with the package `sip.js-<major.minor.patch>.tgz` attached. Nothing is published to npm.
 
-## Development Dependencies
+## Prepare
 
-Prior to making a release, consider updating out of date dependencies.
+In a pull request to `main`:
 
-* `npm outdated`
-* `npm update --save`
+1. Describe the changes in a new section of `CHANGELOG.md`.
+2. Update the version in the install command of `README.md`.
+3. Set the version, on macOS, as the script uses its `sed`:
+   ```sh
+   npm version <major.minor.patch> --git-tag-version false
+   ```
+   This changes `package.json`, `package-lock.json` and `src/version.ts`. Do not edit the numbers by hand. Commit the three files as `Version <major.minor.patch>`.
 
-Note that the source code itself has no dependencies.
-A lot of work has been done to make it that way, so please keep it that way.
+The check `test` builds and tests the pull request and keeps the package as an artifact of the run. To try it in a project: `gh run download <run id> -R rasonyang/SIP.js -n package`, then `npm install <path to the .tgz>` there.
 
-## Clean, Build and Test
+## Publish
 
-Make sure it builds and the tests pass from a clean checkout.
+1. Merge the pull request and wait until `test` is green on `main`.
+2. Publish the release, with the new section of `CHANGELOG.md` as its notes. This creates the tag:
+   ```sh
+   gh release create v<major.minor.patch> -R rasonyang/SIP.js --target <full sha of the merge commit> --title "SIP.js <major.minor.patch>" --notes-file <file>
+   ```
+3. The workflow `Release` checks that the tag, `package.json` and `src/version.ts` name the same version, runs the tests, and attaches the package.
+4. Compare the attached package with one built from the tag. The two hashes have to be the same:
+   ```sh
+   gh release view v<major.minor.patch> -R rasonyang/SIP.js --json assets --jq '.assets[] | .name + " " + .digest'
+   git checkout v<major.minor.patch> && npm ci && npm pack && shasum -a 256 sip.js-<major.minor.patch>.tgz
+   ```
 
-* `git clean -xdf .`
-* `npm i`
-* `npm run build-and-test`
+## If something goes wrong
 
-All tests must pass.
-
-* `npm run build-demo`
-
-All the demos must work.
-
-## Documentation
-
-Make sure the documentation is up to date and review any changes to the API. Commit any new documentation and consider the version number bump based on the changes to the API. If you commit any changes, go back to the Clean, Build and Test step.
-
-* `npm run build-docs`
-
-## Version
-
-DO NOT MANUALLY UPDATE THE VERSION NUMBERS.
-
-We hardcode the version in the library, using npm version will update it appropriately.
-
-* `npm version <major.minor.patch> --git-tag-version false`
-
-The updated files must be commited with a message "Version <major.minor.patch>".
-
-## Before Publishing: Make Sure Your Package Installs and Works
-
-This is important.
-
-If you can not install it locally, you'll have problems trying to publish it. Or, worse yet, you'll be able to publish it, but you'll be publishing a broken or pointless package. So don't do that.
-
-This approach will leverage the `npm pack` command to package up and zip your npm package into a single file (`<package-name>.tgz`), the same way it does for publishing. You can double check that your package will include only the files you intend it to when published and you can go to the project you want to use the package in and install it via this file. The steps to do this are as follows:
-
-1. From within your npm package directory, run `npm pack` in your terminal. Note the .tgz file it produces and the location of it.
-2. Change directories to the project directory where you want to use the npm package. Example: `cd /path/to/project`
-3. From within the client project directory, run `npm install /path/to/package.tgz` but replace it with the proper path to the location of the .tgz file from step 1.
-4. Then you can start using the package in that client project to test things out. This will give you the closest to production experience for using your npm package.
-5. Delete the .tgz file created in step 1.
-
-## Tag, Push and Publish
-
-* `git tag <major.minor.patch>`
-* `git push`
-* `git push --tags`
-* `npm publish`
-
-### Sigh, don’t use .npmignore
-
-Instead whitelist files in `package.json`. It's better to be exact about what we want in than to be forgetting to add what we want out.
-
-```
-  "main": "./lib/index.js",
-  "files": [
-    "/lib"
-  ],
-```
-
-## Update release notes on GitHub
-
-Build the bundle files to upload.
-
-`npm run build-bundles`
-
-* Find 'Releases' on repository page
-* Draft and publish release notes for new tag
-* Upload bundles for new verison
-
+- If the workflow failed before the upload, run it again for the tag: `gh workflow run release.yml -R rasonyang/SIP.js -f tag=v<major.minor.patch>`.
+- An attached package never changes, because the lock files of the projects which use it have its hash. The workflow fails if the release already has the file. Fix a mistake with the next version.
