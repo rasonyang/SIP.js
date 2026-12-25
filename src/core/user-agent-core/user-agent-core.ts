@@ -32,6 +32,7 @@ import { SubscribeUserAgentServer } from "../user-agents/subscribe-user-agent-se
 import { UserAgentClient } from "../user-agents/user-agent-client.js";
 import { UserAgentServer } from "../user-agents/user-agent-server.js";
 import { AllowedMethods } from "./allowed-methods.js";
+import { isRemoteControlEvent } from "./remote-control-events.js";
 import { UserAgentCoreConfiguration } from "./user-agent-core-configuration.js";
 import { UserAgentCoreDelegate } from "./user-agent-core-delegate.js";
 /**
@@ -620,7 +621,7 @@ export class UserAgentCore {
     const dialogId = message.callId + message.toTag + message.fromTag;
     let dialog = this.dialogs.get(dialogId);
     if (!dialog) {
-      dialog = this.recoverBroadSoftRemoteControlDialog(message);
+      dialog = this.recoverRemoteControlDialog(message);
     }
     if (dialog) {
       // [Sip-implementors] Reg. SIP reinvite, UPDATE and OPTIONS
@@ -717,11 +718,11 @@ export class UserAgentCore {
   }
 
   /**
-   * Recover the dialog for a BroadSoft remote control NOTIFY whose To tag matches no dialog.
+   * Recover the dialog for a remote control NOTIFY whose To tag matches no dialog.
    *
    * @remarks
    * Once the client sends an in-dialog re-INVITE on a call the server originated — which is
-   * exactly what a BroadSoft `Event: hold` asks it to do — FreeSWITCH (sofia-sip) reverses the
+   * exactly what an `Event: hold` asks it to do — FreeSWITCH (sofia-sip) reverses the
    * dialog roles and takes the remote party from the incoming request's To header, which is the
    * server's own identity. Every subsequent server-generated in-dialog request on that handle
    * then carries `To == From`, so the resume (`Event: talk`) no longer matches the dialog and is
@@ -733,19 +734,19 @@ export class UserAgentCore {
    * tags provides robustness, so that dialogs can persist even through crashes."
    * https://tools.ietf.org/html/rfc3261#section-12.2.2
    *
-   * Kept deliberately narrow — NOTIFY only, the talk/hold events only, and only when exactly one
+   * Kept deliberately narrow — NOTIFY only, the remote control events only, and only when exactly one
    * dialog matches on Call-ID plus remote tag — so that dialog matching for every other request
    * is unchanged and an ambiguous match still yields a 481.
    *
    * @param message - Incoming request message.
    */
-  private recoverBroadSoftRemoteControlDialog(message: IncomingRequestMessage): Dialog | undefined {
+  private recoverRemoteControlDialog(message: IncomingRequestMessage): Dialog | undefined {
     if (message.method !== C.NOTIFY) {
       return undefined;
     }
     const event = message.parseHeader("Event");
     const eventType: string | undefined = event && event.event ? event.event.toLowerCase() : undefined;
-    if (eventType !== "talk" && eventType !== "hold") {
+    if (!isRemoteControlEvent(eventType, this.configuration.remoteControlEvents)) {
       return undefined;
     }
     const matching: Array<Dialog> = [];
@@ -758,7 +759,7 @@ export class UserAgentCore {
       return undefined;
     }
     this.logger.warn(
-      `BroadSoft ${eventType} NOTIFY arrived with To tag ${message.toTag} matching no dialog; ` +
+      `Remote control NOTIFY (${eventType}) arrived with To tag ${message.toTag} matching no dialog; ` +
         `recovered dialog ${matching[0].id} by Call-ID and remote tag.`
     );
     return matching[0];

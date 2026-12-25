@@ -1,5 +1,5 @@
 /**
- * Regression tests for BroadSoft remote control dialog recovery in UserAgentCore.
+ * Regression tests for remote control dialog recovery in UserAgentCore.
  *
  * FreeSWITCH (sofia-sip) reverses the dialog roles after the client sends an in-dialog
  * re-INVITE on a server-originated call — which is exactly what `Event: hold` asks it to
@@ -11,7 +11,7 @@
  * These tests pin both the recovery and the untouched behavior around it.
  */
 
-import { UserAgentCore } from "../../../../lib/core/user-agent-core/user-agent-core.js";
+import { UserAgentCore } from "../../../lib/core/user-agent-core/user-agent-core.js";
 
 interface ReceiveInsideDialogRequestCaller {
   receiveInsideDialogRequest(message: unknown): void;
@@ -44,6 +44,7 @@ function makeCore(dialogs: Array<FakeDialog>): UserAgentCore & FakeCore {
   core.dialogs = new Map<string, FakeDialog>();
   dialogs.forEach((dialog) => core.dialogs.set(dialog.callId + dialog.localTag + dialog.remoteTag, dialog));
   core.subscribers = new Map();
+  core.configuration = {}; // so the default events apply
   core.logger = {
     log: () => {
       /* noop */
@@ -85,7 +86,7 @@ const CALL_ID = "d7db569e-10a5-1240-84ad-8bfb8f47db98";
 const SERVER_TAG = "jZNBSH4FeZgXF";
 const CLIENT_TAG = "74qgo4o3p0";
 
-describe("UserAgentCore BroadSoft remote control dialog recovery", () => {
+describe("UserAgentCore remote control dialog recovery", () => {
   it("routes a well-formed in-dialog NOTIFY normally", () => {
     const dialog = makeDialog("d1", CALL_ID, CLIENT_TAG, SERVER_TAG);
     const core = makeCore([dialog]);
@@ -110,7 +111,7 @@ describe("UserAgentCore BroadSoft remote control dialog recovery", () => {
     expect(core.replyStateless).not.toHaveBeenCalled();
   });
 
-  it("still rejects a non-BroadSoft NOTIFY with an unmatched To tag", () => {
+  it("still rejects another NOTIFY with an unmatched To tag", () => {
     const dialog = makeDialog("d1", CALL_ID, CLIENT_TAG, SERVER_TAG);
     const core = makeCore([dialog]);
     dispatch(core, makeRequest({ callId: CALL_ID, toTag: SERVER_TAG, fromTag: SERVER_TAG, event: "presence" }));

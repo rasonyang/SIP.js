@@ -59,6 +59,14 @@ export interface UserAgentCoreConfiguration {
   routeSet: Array<string>;
 
   /**
+   * The events of a NOTIFY with which the server controls the phone.
+   * @remarks
+   * Such a NOTIFY is assigned to a dialog by its Call-ID and From tag if its To tag matches none.
+   * If undefined, `talk` and `hold`.
+   */
+  remoteControlEvents?: Array<string>;
+
+  /**
    * Unique instance id.
    */
   sipjsId: string;

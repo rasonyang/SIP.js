@@ -18,6 +18,7 @@ import { TransportError } from "../core/exceptions/transport-error.js";
 import { UserAgentCore } from "../core/user-agent-core/user-agent-core.js";
 import { UserAgentCoreConfiguration } from "../core/user-agent-core/user-agent-core-configuration.js";
 import { UserAgentCoreDelegate } from "../core/user-agent-core/user-agent-core-delegate.js";
+import { defaultRemoteControlEvents } from "../core/user-agent-core/remote-control-events.js";
 import { createRandomToken, utf8Length } from "../core/messages/utils.js";
 import { defaultSessionDescriptionHandlerFactory } from "../platform/web/session-description-handler/session-description-handler-factory-default.js";
 import { Transport as WebTransport } from "../platform/web/transport/transport.js";
@@ -278,6 +279,7 @@ export class UserAgent {
       logLevel: "log",
       noAnswerTimeout: 60,
       preloadedRouteSet: [],
+      remoteControlEvents: defaultRemoteControlEvents.slice(),
       reconnectionAttempts: 0,
       reconnectionDelay: 4,
       sendInitialProvisionalResponse: true,
@@ -698,6 +700,7 @@ export class UserAgent {
       loggerFactory: this.loggerFactory,
       hackViaTcp: this.options.hackViaTcp,
       routeSet: this.options.preloadedRouteSet,
+      remoteControlEvents: this.options.remoteControlEvents,
       supportedOptionTags,
       supportedOptionTagsResponse,
       sipjsId: this.options.sipjsId,

@@ -193,6 +193,20 @@ export interface UserAgentOptions {
   preloadedRouteSet?: Array<string>;
 
   /**
+   * The events of a NOTIFY with which the server controls the phone.
+   * @remarks
+   * Within a call such a NOTIFY is treated differently from others in two ways:
+   * - It is passed to `SessionDelegate.onNotify` also before the session is established.
+   * - If its To tag matches no dialog, it is assigned to the only one with its Call-ID and From tag.
+   *   FreeSWITCH sends such a NOTIFY once the phone has sent a re-INVITE.
+   *
+   * What the phone does then is up to the delegate.
+   * With an empty array no event is treated in this way.
+   * @defaultValue `["talk", "hold"]`
+   */
+  remoteControlEvents?: Array<string>;
+
+  /**
    * @deprecated
    * Maximum number of times to attempt to reconnect when the transport connection drops.
    * @defaultValue 0

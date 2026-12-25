@@ -29,6 +29,14 @@
   },
   "overrides": [
     {
+      // The extensions depend on the library, never the other way round. One file forwards from the former place.
+      "files": ["./src/core/**/*.ts", "./src/api/**/*.ts"],
+      "excludedFiles": ["./src/api/broadsoft/index.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": ["**/extensions/**", "**/broadsoft/**"] }]
+      }
+    },
+    {
       "files": ["./demo/**/*.ts", "./test/**/*.ts"],
       "rules": {
         "@typescript-eslint/no-floating-promises": "off",
