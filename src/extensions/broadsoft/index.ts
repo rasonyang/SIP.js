@@ -17,7 +17,7 @@
  *
  * @example
  * ```typescript
- * import { BroadSoft } from "sip.js/lib/api/broadsoft";
+ * import { BroadSoft } from "sip.js";
  *
  * // Configure auto-answer
  * const autoAnswerOptions: BroadSoft.AutoAnswerOptions = {

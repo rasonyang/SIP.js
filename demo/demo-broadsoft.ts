@@ -19,7 +19,7 @@ import {
   SessionDescriptionHandler,
   defaultSessionDescriptionHandlerFactory
 } from "../lib/platform/web/session-description-handler/index.js";
-import * as BroadSoft from "../lib/api/broadsoft/index.js";
+import * as BroadSoft from "../lib/extensions/broadsoft/index.js";
 
 // DOM Elements (will be initialized after DOM loads)
 let serverInput: HTMLInputElement;

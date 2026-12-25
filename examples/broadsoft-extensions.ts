@@ -18,7 +18,7 @@ const userAgentOptions: UserAgentOptions = {
     server: "wss://sip.example.com"
   },
   // Use Web platform for SessionDescriptionHandler
-  sessionDescriptionHandlerFactory: Web.SessionDescriptionHandler.defaultFactory
+  sessionDescriptionHandlerFactory: Web.defaultSessionDescriptionHandlerFactory()
 };
 
 const userAgent = new UserAgent(userAgentOptions);
@@ -128,16 +128,8 @@ function examineCallInfoHeaders(invitation: Invitation): void {
 }
 
 // Graceful shutdown
-process.on("SIGINT", () => {
-  console.log("Shutting down...");
-  userAgent
-    .stop()
-    .then(() => {
-      console.log("UserAgent stopped");
-      process.exit(0);
-    })
-    .catch((error) => {
-      console.error("Error stopping UserAgent:", error);
-      process.exit(1);
-    });
+window.addEventListener("beforeunload", () => {
+  userAgent.stop().catch((error) => {
+    console.error("Error stopping UserAgent:", error);
+  });
 });

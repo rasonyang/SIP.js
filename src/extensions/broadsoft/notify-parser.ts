@@ -6,14 +6,7 @@
 
 import { Notification } from "../../api/notification.js";
 import { IncomingNotifyRequest } from "../../core/messages/methods/notify.js";
-import {
-  BroadSoftEvent,
-  BroadSoftNotifyBody,
-  HoldAction,
-  HoldNotifyBody,
-  TalkAction,
-  TalkNotifyBody
-} from "./types.js";
+import { BroadSoftEvent, BroadSoftNotifyBody, HoldAction, TalkAction } from "./types.js";
 
 /**
  * The minimal shape of a NOTIFY message required for BroadSoft parsing.
@@ -28,20 +21,16 @@ export interface NotifyMessageLike {
  * Parse the Event header from a NOTIFY message.
  */
 export function parseEventFromMessage(message: NotifyMessageLike): BroadSoftEvent | undefined {
-  try {
-    const eventHeader = message.getHeader("event");
-    if (!eventHeader) {
-      return undefined;
-    }
-
-    // Event header format: "talk" (may have parameters)
-    const eventType = eventHeader.split(";")[0].trim().toLowerCase();
-
-    if (eventType === BroadSoftEvent.Talk || eventType === BroadSoftEvent.Hold) {
-      return eventType as BroadSoftEvent;
-    }
-  } catch (e) {
+  const eventHeader = message.getHeader("event");
+  if (!eventHeader) {
     return undefined;
+  }
+
+  // Event header format: "talk" (may have parameters)
+  const eventType = eventHeader.split(";")[0].trim().toLowerCase();
+
+  if (eventType === BroadSoftEvent.Talk || eventType === BroadSoftEvent.Hold) {
+    return eventType;
   }
 
   return undefined;
@@ -61,28 +50,21 @@ export function parseBodyFromMessage(
   message: NotifyMessageLike,
   eventType: BroadSoftEvent
 ): BroadSoftNotifyBody | undefined {
-  try {
-    const body = message.body;
-    const action = body ? body.trim().toLowerCase() : "";
+  const body = message.body;
+  const action = body ? body.trim().toLowerCase() : "";
 
-    if (eventType === BroadSoftEvent.Talk) {
-      // Empty body for talk event means talk (FreeSWITCH uuid_phone_event behavior)
-      if (action === "" || action === TalkAction.Talk || action === TalkAction.Mute) {
-        return {
-          event: BroadSoftEvent.Talk,
-          action: action === "" ? TalkAction.Talk : (action as TalkAction)
-        } as TalkNotifyBody;
-      }
+  if (eventType === BroadSoftEvent.Talk) {
+    // Empty body for talk event means talk (FreeSWITCH uuid_phone_event behavior)
+    if (action === "" || action === TalkAction.Talk || action === TalkAction.Mute) {
+      return { event: BroadSoftEvent.Talk, action: action === "" ? TalkAction.Talk : action };
     }
+  }
 
-    if (eventType === BroadSoftEvent.Hold) {
-      // Empty body or "hold" body both mean hold (FreeSWITCH uuid_phone_event sends empty body)
-      if (action === "" || action === HoldAction.Hold) {
-        return { event: BroadSoftEvent.Hold, action: HoldAction.Hold } as HoldNotifyBody;
-      }
+  if (eventType === BroadSoftEvent.Hold) {
+    // Empty body or "hold" body both mean hold (FreeSWITCH uuid_phone_event sends empty body)
+    if (action === "" || action === HoldAction.Hold) {
+      return { event: BroadSoftEvent.Hold, action: HoldAction.Hold };
     }
-  } catch (e) {
-    return undefined;
   }
 
   return undefined;
