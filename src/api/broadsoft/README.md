@@ -59,7 +59,8 @@ Per the BroadSoft specification, `Event: talk` instructs the phone to answer a
 ringing call or resume a held call:
 
 - Session in `Initial` state (ringing) → `invitation.accept()` (200 OK with SDP)
-- Session in `Established` state → re-INVITE with `a=sendrecv` (resume from hold)
+- Session in `Established` state → re-INVITE with `a=sendrecv` (resume from hold),
+  or with `a=recvonly` if the peer holds the call too
 - Other states → no action
 
 **SIP Message Example (FreeSWITCH `uuid_phone_event` sends an empty body):**
@@ -206,18 +207,35 @@ enum HoldAction {
   accepted or refused it, pass a `requestDelegate` with `onAccept` and
   `onReject`. When `applyTalkAction` accepts a ringing call there is no
   re-INVITE, so the delegate is not called.
-- Both set the `hold` option of the session description handler and clear the
-  modifiers set for re-INVITEs. They need a handler which supports the option,
-  as the web one does; a custom handler which does not is neither held nor
-  resumed.
+- Both add the `hold` option to the options set for the session and its
+  re-INVITEs, and clear the modifiers set for re-INVITEs.
+- While the call is held no media is sent. The tracks are not disabled for that,
+  so a mute of the user stays as it is.
+- To send a re-INVITE with options of your own during a hold, merge them with
+  those in force. `Session.invite()` replaces the options as a whole, and without
+  `hold` the call is resumed:
+  ```typescript
+  session.invite({
+    sessionDescriptionHandlerOptions: {
+      ...session.sessionDescriptionHandlerOptionsReInvite,
+      ...myOptions
+    }
+  });
+  ```
+- **Both need a session description handler which supports the `hold` option**, as
+  the web one does. With a custom handler which ignores it the call is not held,
+  and nothing reports that: `sendrecv` is offered, the peer accepts it,
+  `onAccept` is called, and audio goes on in both directions.
 - `holdModifier` / `resumeModifier`
   - SDP direction modifiers, no longer used by the actions above. An application
     which holds calls itself should use the `hold` option instead (see
     `SimpleUser.hold()`): modifiers are applied to the descriptions of the peer
     as well as to our own, so a re-INVITE which the peer sends during or after
     the hold is answered with the wrong direction, and the call may end on
-    resume. Moreover, `resumeModifier` rewrites *every* `sendonly`/`inactive`
-    attribute, also of a media section that was one-way for other reasons.
+    resume.
+  - Neither way preserves a media section that was one-way for reasons unrelated
+    to hold: on resume every `sendonly` becomes `sendrecv`, and every `inactive`
+    becomes `recvonly`.
 
 ## Complete Example
 

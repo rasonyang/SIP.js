@@ -1,9 +1,17 @@
 import { applyHoldAction, applyTalkAction, holdModifier } from "../../../../lib/api/broadsoft/index.js";
 import { TalkAction } from "../../../../lib/api/broadsoft/types.js";
-import { Invitation, Inviter, Session, SessionInviteOptions, SessionState } from "../../../../lib/api/index.js";
+import {
+  Invitation,
+  Inviter,
+  Session,
+  SessionDescriptionHandlerModifier,
+  SessionInviteOptions,
+  SessionState
+} from "../../../../lib/api/index.js";
 import { IncomingResponse } from "../../../../lib/core/index.js";
 import {
   defaultSessionDescriptionHandlerFactory,
+  holdModifier as webHoldModifier,
   SessionDescriptionHandler
 } from "../../../../lib/platform/web/index.js";
 import { connectUserFake, makeUserFake, UserFake } from "../../../support/api/user-fake.js";
@@ -65,15 +73,18 @@ describe("BroadSoft hold and talk with the web session description handler", () 
   }
 
   /** True as soon as audio is received and played, false if there is none in time. The fake microphone beeps once a second. */
-  async function isHearing(session: Session): Promise<boolean> {
+  async function isHearing(session: Session, timeout = 3000): Promise<boolean> {
     const start = await audioEnergy(session);
-    for (const end = Date.now() + 3000; Date.now() < end; await sleep(50)) {
+    for (const end = Date.now() + timeout; Date.now() < end; await sleep(50)) {
       if ((await audioEnergy(session)) - start > 1e-6) {
         return true;
       }
     }
     return false;
   }
+
+  /** What has been sent is heard for up to half a second more. */
+  const playedOut = (): Promise<void> => sleep(800);
 
   function play(session: Session): void {
     const element = new Audio();
@@ -137,6 +148,16 @@ describe("BroadSoft hold and talk with the web session description handler", () 
         const result = await reinvite(peer, holds ? holdByOption : resumeByOption);
         expect(new Set(lastSent(theirs, /^INVITE /).split(" "))).toEqual(new Set([direction]));
         return `${result} ${lastSent(mine, /^SIP\/2.0 200/)}`;
+      }
+
+      /** Has the peer refuse the next re-INVITE. */
+      function peerRefusesNext(): void {
+        const pc = peerConnection(peer);
+        const createAnswer = pc.createAnswer;
+        pc.createAnswer = (): Promise<never> => {
+          pc.createAnswer = createAnswer;
+          return Promise.reject(new Error("No answer."));
+        };
       }
 
       function expectCallGoesOn(): void {
@@ -218,11 +239,14 @@ describe("BroadSoft hold and talk with the web session description handler", () 
         expect(await peerOffers("sendonly")).toBe("accepted recvonly");
         expect(await hold()).toBe("accepted inactive");
         expect(await peerOffers("sendrecv")).toBe("accepted sendonly");
+        await playedOut();
+        expect(await isHearing(peer, 1500)).toBe(false);
         expect(await talk()).toBe("accepted sendrecv");
         await expectAudioInBothDirections();
       });
 
       it("control: can hold and talk repeatedly", async () => {
+        const warn = spyOn(console, "warn").and.callThrough();
         expect(await hold()).toBe("accepted sendonly");
         expect(await hold()).toBe("accepted sendonly");
         expect(await talk()).toBe("accepted sendrecv");
@@ -230,6 +254,7 @@ describe("BroadSoft hold and talk with the web session description handler", () 
         expect(await hold()).toBe("accepted sendonly");
         expect(await talk()).toBe("accepted sendrecv");
         await expectAudioInBothDirections();
+        expect(warn.calls.allArgs().filter(([message]) => /sending/.test(message))).toEqual([]);
       });
 
       it("can be mixed with the hold option", async () => {
@@ -240,11 +265,65 @@ describe("BroadSoft hold and talk with the web session description handler", () 
         await expectAudioInBothDirections();
       });
 
-      it("control: a talk resumes a call which the application held with holdModifier", async () => {
-        const holdByModifier = { sessionDescriptionHandlerModifiers: [holdModifier] };
-        expect(await offer(reinvite(me, holdByModifier))).toBe("accepted sendonly");
+      for (const [name, modifier] of [
+        ["holdModifier", holdModifier],
+        ["the holdModifier of the web platform", webHoldModifier]
+      ] as Array<[string, SessionDescriptionHandlerModifier]>) {
+        it(`control: a talk resumes a call which the application held with ${name}`, async () => {
+          const holdByModifier = { sessionDescriptionHandlerModifiers: [modifier] };
+          expect(await offer(reinvite(me, holdByModifier))).toBe("accepted sendonly");
+          expect(await talk()).toBe("accepted sendrecv");
+          expect(await peerOffers("sendrecv")).toBe("accepted sendrecv");
+          await expectAudioInBothDirections();
+        });
+      }
+
+      it("sends no audio during the hold, also after a re-INVITE of the peer", async () => {
+        expect(await isHearing(peer)).toBe(true);
+        expect(await hold()).toBe("accepted sendonly");
+        await playedOut();
+        expect(await isHearing(peer, 1500)).toBe(false);
+        expect(await peerOffers("sendrecv")).toBe("accepted sendonly");
+        await playedOut();
+        expect(await isHearing(peer, 1500)).toBe(false);
         expect(await talk()).toBe("accepted sendrecv");
-        expect(await peerOffers("sendrecv")).toBe("accepted sendrecv");
+        await expectAudioInBothDirections();
+      });
+
+      it("stays muted after the talk if the user muted during the hold", async () => {
+        await hold();
+        peerConnection(me)
+          .getSenders()
+          .forEach((sender) => sender.track && (sender.track.enabled = false));
+        expect(await talk()).toBe("accepted sendrecv");
+        await playedOut();
+        expect(await isHearing(peer, 1500)).toBe(false);
+        expect(await isHearing(me)).toBe(true);
+      });
+
+      it("keeps the audio when the hold is refused", async () => {
+        peerRefusesNext();
+        expect(await hold()).toBe("refused 488 sendonly");
+        await playedOut();
+        await expectAudioInBothDirections();
+      });
+
+      it("sends no audio when the talk is refused, until the next one is accepted", async () => {
+        await hold();
+        peerRefusesNext();
+        expect(await talk()).toBe("refused 488 sendrecv");
+        await playedOut();
+        expect(await isHearing(peer, 1500)).toBe(false);
+        expect(await talk()).toBe("accepted sendrecv");
+        await expectAudioInBothDirections();
+      });
+
+      it("stays held by a re-INVITE whose options are merged with those for re-INVITEs", async () => {
+        await hold();
+        const iceRestart = { offerOptions: { iceRestart: true } };
+        const merged = { ...me.sessionDescriptionHandlerOptionsReInvite, ...iceRestart };
+        expect(await offer(reinvite(me, { sessionDescriptionHandlerOptions: merged }))).toBe("accepted sendonly");
+        expect(await talk()).toBe("accepted sendrecv");
         await expectAudioInBothDirections();
       });
 
