@@ -1,18 +1,18 @@
 /**
- * Regression tests for the BroadSoft-related core changes:
+ * Regression tests for the remote control NOTIFY in Session and Invitation:
  *
  * 1. Session.onNotifyRequest keeps the Established-only rule for generic NOTIFY,
- *    with a narrow carve-out for BroadSoft remote control events (Event: talk/hold)
+ *    with a narrow carve-out for the remote control events (Event: talk/hold)
  *    during Initial/Establishing.
  * 2. Invitation early dialogs delegate ONLY NOTIFY, so the core's default responses
  *    for other in-dialog requests (BYE → 200, INFO → 469, MESSAGE → 200,
  *    re-INVITE → 488) remain in effect before the session is Established.
  */
 
-import { IncomingNotifyRequest } from "../../../../lib/core/messages/methods/notify.js";
-import { Invitation } from "../../../../lib/api/invitation.js";
-import { Session } from "../../../../lib/api/session.js";
-import { SessionState } from "../../../../lib/api/session-state.js";
+import { IncomingNotifyRequest } from "../../../lib/core/messages/methods/notify.js";
+import { Invitation } from "../../../lib/api/invitation.js";
+import { Session } from "../../../lib/api/session.js";
+import { SessionState } from "../../../lib/api/session-state.js";
 
 interface OnNotifyRequestCaller {
   onNotifyRequest(request: IncomingNotifyRequest): void;
@@ -20,9 +20,10 @@ interface OnNotifyRequestCaller {
 
 function makeSession(state: SessionState): Session & { delegateNotifications: unknown[] } {
   // Session is abstract with heavyweight construction; onNotifyRequest only touches
-  // state, logger, the private REFER hook (undefined here) and the delegate.
+  // state, logger, the options, the private REFER hook (undefined here) and the delegate.
   const session = Object.create(Session.prototype);
   session._state = state;
+  session._userAgent = { configuration: { remoteControlEvents: ["talk", "hold"] } };
   session.logger = {
     log: () => {
       /* noop */
@@ -72,13 +73,13 @@ describe("Session.onNotifyRequest state rule", () => {
     expect(request.accept).toHaveBeenCalled();
   });
 
-  it("dispatches Event: talk during Initial (BroadSoft carve-out)", () => {
+  it("dispatches Event: talk during Initial (remote control carve-out)", () => {
     const session = makeSession(SessionState.Initial);
     dispatch(session, makeNotifyRequest("talk"));
     expect(session.delegateNotifications.length).toBe(1);
   });
 
-  it("dispatches Event: hold during Establishing (BroadSoft carve-out)", () => {
+  it("dispatches Event: hold during Establishing (remote control carve-out)", () => {
     const session = makeSession(SessionState.Establishing);
     dispatch(session, makeNotifyRequest("hold"));
     expect(session.delegateNotifications.length).toBe(1);
@@ -90,7 +91,7 @@ describe("Session.onNotifyRequest state rule", () => {
     expect(session.delegateNotifications.length).toBe(1);
   });
 
-  it("drops a non-BroadSoft NOTIFY during Initial (generic rule preserved)", () => {
+  it("drops another NOTIFY during Initial (generic rule preserved)", () => {
     const session = makeSession(SessionState.Initial);
     const request = makeNotifyRequest("presence");
     dispatch(session, request);

@@ -24,6 +24,7 @@ import {
 } from "../core/session/session.js";
 import { getReasonPhrase } from "../core/messages/utils.js";
 import { AllowedMethods } from "../core/user-agent-core/allowed-methods.js";
+import { isRemoteControlEvent } from "../core/user-agent-core/remote-control-events.js";
 import { Ack } from "./ack.js";
 import { Bye } from "./bye.js";
 import { Emitter, EmitterImpl } from "./emitter.js";
@@ -1059,13 +1060,13 @@ export abstract class Session {
     this.logger.log("Session.onNotifyRequest");
 
     if (this.state !== SessionState.Established) {
-      // BroadSoft Access-Side extensions deliver remote control NOTIFY (Event: talk/hold)
-      // on the early dialog, so those specific events are also accepted while the session
-      // is Initial or Establishing. All other NOTIFY retain the Established-only rule.
+      // A server sends a remote control NOTIFY (by default Event: talk/hold) on the early
+      // dialog too, so those specific events are also accepted while the session is Initial
+      // or Establishing. All other NOTIFY retain the Established-only rule.
       const eventHeader = request.message.getHeader("event");
-      const eventType = eventHeader ? eventHeader.split(";")[0].trim().toLowerCase() : "";
+      const eventType = eventHeader ? eventHeader.split(";")[0].trim() : "";
       const earlyRemoteControl =
-        (eventType === "talk" || eventType === "hold") &&
+        isRemoteControlEvent(eventType, this.userAgent.configuration.remoteControlEvents) &&
         (this.state === SessionState.Initial || this.state === SessionState.Establishing);
       if (!earlyRemoteControl) {
         this.logger.error(`NOTIFY received while in state ${this.state}, dropping request`);

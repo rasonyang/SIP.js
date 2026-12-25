@@ -267,6 +267,11 @@ NOTIFYs on the early dialog while the call is still ringing. SIP.js accepts
 session states for this reason; all other NOTIFY event packages retain the
 Established-only rule.
 
+These two events are the default of `UserAgentOptions.remoteControlEvents`, so
+nothing has to be set. The same list decides which NOTIFYs are assigned to a call
+by their Call-ID and From tag when their To tag matches none, as FreeSWITCH sends
+them after a hold.
+
 ## Browser Compatibility
 
 The remote control features require WebRTC support and work with the Web platform `SessionDescriptionHandler`. They have been tested with:
