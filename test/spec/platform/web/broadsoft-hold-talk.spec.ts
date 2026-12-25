@@ -1,4 +1,4 @@
-import { applyHoldAction, applyTalkAction, holdModifier } from "../../../../lib/api/broadsoft/index.js";
+import { applyHoldAction, applyTalkAction, holdModifier, resumeModifier } from "../../../../lib/api/broadsoft/index.js";
 import { TalkAction } from "../../../../lib/api/broadsoft/types.js";
 import {
   Invitation,
@@ -277,6 +277,15 @@ describe("BroadSoft hold and talk with the web session description handler", () 
           await expectAudioInBothDirections();
         });
       }
+
+      it("control: the application can resume a held call with resumeModifier", async () => {
+        const resumeByModifier = { sessionDescriptionHandlerModifiers: [resumeModifier] };
+        expect(await hold()).toBe("accepted sendonly");
+        expect(await offer(reinvite(me, resumeByModifier))).toBe("accepted sendrecv");
+        await expectAudioInBothDirections();
+        expect(await peerOffers("sendrecv")).toBe("accepted sendrecv");
+        await expectAudioInBothDirections();
+      });
 
       it("sends no audio during the hold, also after a re-INVITE of the peer", async () => {
         expect(await isHearing(peer)).toBe(true);

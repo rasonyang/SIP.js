@@ -199,7 +199,7 @@ function reinviteOptions(session: Session, hold: boolean): SessionDescriptionHan
 const watched = new WeakSet<RTCPeerConnection>();
 
 /**
- * Sends no media while the `hold` option is in force, and sends again as soon as it is not, whoever resumes the call.
+ * Sends no media while the call is held, and sends again as soon as it is not, whoever resumes the call.
  *
  * A held call is `sendonly`, so the microphone would be sent to the peer. The tracks are left alone, since whether they
  * are enabled is how the application mutes.
@@ -216,8 +216,10 @@ function pauseSendingWhileHeld(session: Session): void {
       return;
     }
     // If the re-INVITE has been refused, the session has restored the prior options by now.
-    const held = (session.sessionDescriptionHandlerOptionsReInvite as { hold?: boolean }).hold === true;
-    peerConnection.getSenders().forEach((sender) => {
+    const hold = (session.sessionDescriptionHandlerOptionsReInvite as { hold?: boolean }).hold === true;
+    peerConnection.getTransceivers().forEach(({ sender, currentDirection }) => {
+      // The application may have resumed the call with resumeModifier, which leaves the option in force.
+      const held = hold && currentDirection !== "sendrecv";
       const parameters = sender.getParameters();
       parameters.encodings.forEach((encoding) => (encoding.active = !held));
       sender.setParameters(parameters).catch((error: Error) => {
@@ -226,7 +228,7 @@ function pauseSendingWhileHeld(session: Session): void {
           .warn(`Failed to ${held ? "pause" : "resume"} sending: ${error.message}`);
       });
     });
-    if (!held) {
+    if (!hold) {
       peerConnection.removeEventListener("signalingstatechange", update);
       watched.delete(peerConnection);
     }
