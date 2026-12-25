@@ -290,7 +290,7 @@ describe("BroadSoft hold and talk with the web session description handler", () 
         await expectAudioInBothDirections();
       });
 
-      it("stays muted after the talk if the user muted during the hold", async () => {
+      it("control: stays muted after the talk if the user muted during the hold", async () => {
         await hold();
         peerConnection(me)
           .getSenders()
@@ -301,14 +301,14 @@ describe("BroadSoft hold and talk with the web session description handler", () 
         expect(await isHearing(me)).toBe(true);
       });
 
-      it("keeps the audio when the hold is refused", async () => {
+      it("control: keeps the audio when the hold is refused", async () => {
         peerRefusesNext();
         expect(await hold()).toBe("refused 488 sendonly");
         await playedOut();
         await expectAudioInBothDirections();
       });
 
-      it("sends no audio when the talk is refused, until the next one is accepted", async () => {
+      it("control: sends no audio when the talk is refused, until the next one is accepted", async () => {
         await hold();
         peerRefusesNext();
         expect(await talk()).toBe("refused 488 sendrecv");
@@ -318,7 +318,7 @@ describe("BroadSoft hold and talk with the web session description handler", () 
         await expectAudioInBothDirections();
       });
 
-      it("stays held by a re-INVITE whose options are merged with those for re-INVITEs", async () => {
+      it("control: stays held by a re-INVITE whose options are merged with those for re-INVITEs", async () => {
         await hold();
         const iceRestart = { offerOptions: { iceRestart: true } };
         const merged = { ...me.sessionDescriptionHandlerOptionsReInvite, ...iceRestart };
