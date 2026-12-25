@@ -1,0 +1,48 @@
+# Changelog
+
+This fork is maintained on its own and has versions of its own, starting with `0.22.0`. It is released on GitHub only, see [RELEASE.md](RELEASE.md).
+
+## 0.22.0
+
+The differences from `0.21.2` of [onsip/SIP.js](https://github.com/onsip/SIP.js).
+
+### Added
+
+- `BroadSoft`, a namespace with the access-side extensions of BroadSoft, which FreeSWITCH uses as well. See its [README](https://github.com/rasonyang/SIP.js/blob/v0.22.0/src/api/broadsoft/README.md).
+  - Auto-answer: `handleAutoAnswer()` answers a call whose `Call-Info` header has `answer-after`.
+  - Remote control: `handleRemoteControlNotification()` answers, resumes or holds a call on a NOTIFY with `Event: talk` or `Event: hold`.
+  - `applyTalkAction()` and `applyHoldAction()` do the same without a NOTIFY. They resolve when the re-INVITE has been sent; pass a `requestDelegate` to learn whether the peer accepted it.
+- `authorizationJwt` in `UserAgentOptions`: a function which returns the bearer token for the `Authorization` header. It takes precedence over digest authentication.
+- `autoStop` in `SimpleUserOptions`, as `SessionManagerOptions` has it. With `false` the user agent is not stopped on `beforeunload`.
+- `rollbackDescription()` in the web `SessionDescriptionHandler`.
+- A `prepare` script, so the package can also be installed from git.
+
+### Fixed
+
+- After a re-INVITE which was refused with a 4xx, 5xx or 6xx, or could not be sent, the session is as it was before: the audio goes on, the modifiers and options for re-INVITEs are restored, and either side can send the next re-INVITE. Before, every further one failed until the end of the call. This includes `hold()` and `unhold()` of `SessionManager` and `SimpleUser`. ([#3](https://github.com/rasonyang/SIP.js/issues/3))
+- `Invitation.accept()` no longer resolves when a CANCEL arrives before the 2xx is sent. ([#1](https://github.com/rasonyang/SIP.js/issues/1))
+- A NOTIFY with `Event: talk` or `Event: hold` whose To tag matches no dialog is assigned by its Call-ID and From tag, if exactly one dialog has these. FreeSWITCH sends such a NOTIFY after a hold, and it was refused with a 481.
+
+### Changed
+
+- `Invitation.accept()` and `Invitation.progress()` reject with a `SessionTerminatedError` when a CANCEL wins the race.
+- `UserAgentDelegate.onInvite` is not called for an invitation which ended before its automatic provisional response was sent.
+- `Session.invite()`:
+  - `onReject` of the `requestDelegate` is called once the session is restored, so the next re-INVITE can be sent from there.
+  - It rejects with a `RequestPendingError` until then, and while an offer of the peer is being answered or rolled back.
+  - With `withoutSdp: true` it rejects where it threw.
+- `SessionDelegate.onNotify` is also called for `Event: talk` and `Event: hold` before the session is established. Any other NOTIFY on the early dialog of an incoming call gets no response; before, it was answered with a 200.
+- The default `User-Agent` header is `SIP.js/0.22.0`.
+
+If you used the BroadSoft helpers from a commit of this fork, `applyTalkAction()` and `applyHoldAction()` changed as well ([#5](https://github.com/rasonyang/SIP.js/issues/5)):
+
+- They use the `hold` option of the session description handler instead of `holdModifier` and `resumeModifier`. A re-INVITE of the peer during the hold no longer ends the call on resume.
+- **They need a handler which supports that option**, as the web one does. With a custom handler which ignores it the call is not held, and no error tells you.
+- No media is sent during a hold.
+
+### Known issues
+
+- [#6](https://github.com/rasonyang/SIP.js/issues/6): a 3xx response to a re-INVITE blocks every further re-INVITE of the call.
+- [#7](https://github.com/rasonyang/SIP.js/issues/7): after a refused upgrade to video the camera stays on, and every later offer has video again.
+- [#8](https://github.com/rasonyang/SIP.js/issues/8): audio is lost when video in the first media section is removed or paused.
+- [#10](https://github.com/rasonyang/SIP.js/issues/10): `SessionManager` and the BroadSoft helpers do not know of each other's hold. Resume a call in the way it was held.
