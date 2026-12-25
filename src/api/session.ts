@@ -102,6 +102,8 @@ export abstract class Session {
   private pendingReinvite = false;
   /** True if there is an incoming re-INVITE ACK request outstanding. */
   private pendingReinviteAck = false;
+  /** True if the most recent offer of the peer has been applied. */
+  private peerOfferApplied = false;
   /** Defined while an outgoing re-INVITE which was refused or not sent is being undone. */
   private reinviteUndo: Promise<void> | undefined;
   /** Dialogs session description handler. */
@@ -985,8 +987,8 @@ export abstract class Session {
           throw new Error("Dialog undefined.");
         }
         this.logger.error(this.dialog.signalingState);
-        // If we don't have a local/remote offer, or it is the one of our own re-INVITE which is about to be sent...
-        if (this.dialog.signalingState === SignalingState.Stable || this.pendingReinvite) {
+        // If we don't have a local/remote offer, or any there is belongs to our own re-INVITE which is about to be sent...
+        if (this.dialog.signalingState === SignalingState.Stable || (this.pendingReinvite && !this.peerOfferApplied)) {
           const outgoingResponse = request.reject({ statusCode: 488 }); // Not Acceptable Here
           if (this.delegate && this.delegate.onInvite) {
             this.delegate.onInvite(request.message, outgoingResponse.message, 488);
@@ -1319,6 +1321,7 @@ export abstract class Session {
       sessionDescriptionHandlerModifiers?: Array<SessionDescriptionHandlerModifier>;
     }
   ): Promise<Body> {
+    this.peerOfferApplied = false;
     const sdh = this.setupSessionDescriptionHandler();
     const sdhOptions = options.sessionDescriptionHandlerOptions;
     const sdhModifiers = options.sessionDescriptionHandlerModifiers;
@@ -1336,7 +1339,10 @@ export abstract class Session {
     try {
       return sdh
         .setDescription(offer.content, sdhOptions, sdhModifiers)
-        .then(() => sdh.getDescription(sdhOptions, sdhModifiers))
+        .then(() => {
+          this.peerOfferApplied = true;
+          return sdh.getDescription(sdhOptions, sdhModifiers);
+        })
         .then((bodyAndContentType) => fromBodyLegacy(bodyAndContentType))
         .catch((error: unknown) => {
           // don't trust SDH to reject with Error

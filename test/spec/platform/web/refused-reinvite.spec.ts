@@ -91,6 +91,22 @@ describe("Refused re-INVITE with the web session description handler", () => {
     return (session.sessionDescriptionHandler as SessionDescriptionHandler).peerConnection as RTCPeerConnection;
   }
 
+  /** Lets the answer to the next offer of the peer fail after that offer has been applied. */
+  function failNextAnswer(session: Session): void {
+    const pc = peerConnection(session);
+    const createAnswer = pc.createAnswer;
+    pc.createAnswer = (): Promise<never> => {
+      expect(pc.signalingState).toBe("have-remote-offer");
+      pc.createAnswer = createAnswer;
+      return Promise.reject(new Error("No answer."));
+    };
+  }
+
+  /** The outcome of a re-INVITE, or "none" if there is none in time. */
+  function inTime(outcome: Promise<string>): Promise<string> {
+    return Promise.race([outcome, sleep(2000).then(() => "none")]);
+  }
+
   /** The direction in the last message sent whose first line matches. */
   function lastDirectionSent(user: { transportSendSpy: jasmine.Spy }, firstLine: RegExp): string | undefined {
     const messages: Array<string> = user.transportSendSpy.calls.allArgs().map((args) => args[0]);
@@ -216,6 +232,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
           expect(await refused(options)).toBe("refused 491");
           await sleep(300);
           expect(peerConnection(me).signalingState).toBe("stable");
+          expect(peerConnection(me).getTransceivers()[0].direction).toBe("sendrecv");
           expect(await isHearing(me)).toBe(true);
           expect(await isHearing(peer)).toBe(true);
           expect(await answerToPeer()).toBe("sendrecv");
@@ -303,18 +320,96 @@ describe("Refused re-INVITE with the web session description handler", () => {
       });
 
       it("goes on when it refuses an offer of the peer which cannot be answered", async () => {
-        const restore = filterSent(theirs.transport, (message) =>
-          message.startsWith("INVITE ")
-            ? message.replace(/a=fingerprint:sha-256 \S\S/, "a=fingerprint:sha-256 ZZ")
-            : message
-        );
+        failNextAnswer(me);
         expect(await reinvite(peer, hold)).toBe("refused 488");
-        restore();
-        await sleep(200);
+        expect(peerConnection(me).signalingState).toBe("stable");
         expect(me.state).toBe(SessionState.Established);
+        await sleep(200);
         expect(await isHearing(me)).toBe(true);
+        expect(await isHearing(peer)).toBe(true);
         expect(await reinvite(me)).toBe("accepted");
         expect(lastDirectionSent(mine, /^INVITE /)).toBe("sendrecv");
+      });
+
+      it("rolls back an offer of the peer which cannot be answered while an own re-INVITE waits for the camera", async () => {
+        const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        let allowCamera = (): void => fail("The camera was not asked for.");
+        const allowed = new Promise<void>((resolve) => (allowCamera = resolve));
+        spyOn(navigator.mediaDevices, "getUserMedia").and.callFake((constraints) =>
+          allowed.then(() => getUserMedia(constraints))
+        );
+        const own = reinvite(me, { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } });
+        failNextAnswer(me);
+        expect(await reinvite(peer)).toBe("refused 488");
+        expect(peerConnection(me).signalingState).toBe("stable");
+        allowCamera();
+        expect(await inTime(own)).toBe("accepted");
+        expect(me.state).toBe(SessionState.Established);
+      });
+
+      // Control: passes without any rollback too.
+      it("reports the refusal if the peer hangs up during the repair", async () => {
+        refuseNext(mine.transport, 491, () => void peer.bye());
+        expect(await inTime(reinvite(me, hold))).toBe("refused 491");
+        expect(me.state).toBe(SessionState.Terminated);
+      });
+
+      it("reports that a re-INVITE could not be sent if the peer hangs up during the repair", async () => {
+        holdBackAck(theirs.transport, mine.transport);
+        void reinvite(peer);
+        await sleep(400);
+        const sdh = me.sessionDescriptionHandler as SessionDescriptionHandler;
+        const rollbackDescription = sdh.rollbackDescription.bind(sdh);
+        spyOn(sdh, "rollbackDescription").and.callFake(() => {
+          void peer.bye();
+          return rollbackDescription();
+        });
+        expect(await inTime(reinvite(me, hold))).toBe(ongoing);
+        expect(me.state).toBe(SessionState.Terminated);
+      });
+
+      for (const [what, options] of [
+        ["resume", {}],
+        [
+          "resume which added video",
+          { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } }
+        ]
+      ] as Array<[string, SessionInviteOptions]>) {
+        it(`stays held by modifier after a refused ${what}`, async () => {
+          const currentDirection = (): unknown => peerConnection(me).getTransceivers()[0].currentDirection;
+          const offerSendrecv = (description: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> => {
+            const sdp = description.sdp?.replace(/a=(sendonly|recvonly|inactive)/, "a=sendrecv");
+            return Promise.resolve(description.type === "offer" ? { type: "offer", sdp } : description);
+          };
+          await reinvite(me, hold);
+          expect(await reinvite(peer, { sessionDescriptionHandlerModifiers: [offerSendrecv] })).toBe("accepted");
+          const held = currentDirection();
+          expect(held).toBe("inactive");
+          expect(await refused({ ...resume, ...options })).toBe("refused 491");
+          expect(peerConnection(me).signalingState).toBe("stable");
+          expect(currentDirection()).toBe(held);
+        });
+      }
+
+      it("resumes a call held by modifier after a refused resume which added video", async () => {
+        const video = { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } };
+        await reinvite(me, hold);
+        expect(await refused({ ...resume, ...video })).toBe("refused 491");
+        expect(await reinvite(me, resume)).toBe("accepted");
+        expect(lastDirectionSent(mine, /^INVITE /)).toBe("sendrecv");
+        expect(await isHearing(me, 3000)).toBe(true);
+        expect(await isHearing(peer, 3000)).toBe(true);
+      });
+
+      it("goes on when a transceiver is stopped before the refusal", async () => {
+        const video = { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } };
+        expect(await reinvite(me, video)).toBe("accepted");
+        const pc = peerConnection(me);
+        pc.addEventListener("signalingstatechange", () => pc.getTransceivers()[1].stop(), { once: true });
+        expect(await refused({ ...video, ...hold })).toBe("refused 491");
+        expect(me.state).toBe(SessionState.Established);
+        expect(await isHearing(me, 3000)).toBe(true);
+        expect(await reinvite(me)).toBe("accepted");
       });
 
       it("reports the outcome to the delegate given to applyHoldAction() and applyTalkAction()", async () => {
@@ -397,7 +492,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
     expect(directions()).toEqual(["recvonly", "stopped"]);
     await mine.rollbackDescription();
     expect(mine.peerConnection?.signalingState).toBe("stable");
-    expect(directions()).toEqual(["sendrecv", "stopped"]);
+    expect(directions()).toEqual(["sendrecv"]); // what is stopped cannot be brought back
     mine.close();
     theirs.close();
   });

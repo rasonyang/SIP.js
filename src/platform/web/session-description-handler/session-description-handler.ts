@@ -47,6 +47,7 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
   private onDataChannel: ((dataChannel: RTCDataChannel) => void) | undefined;
   /** The direction of each transceiver before the most recent call to getDescription() changed it. */
   private priorDirections: Array<RTCRtpTransceiverDirection> = [];
+  private rejectRollback: RejectFunction | undefined;
 
   /**
    * Constructor
@@ -207,6 +208,7 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
     }
     this._peerConnection.close();
     this._peerConnection = undefined;
+    this.rejectRollback && this.rejectRollback(new Error("Peer connection closed."));
   }
 
   /**
@@ -330,50 +332,13 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
    * @remarks
    * Does nothing if there is no offer to roll back.
    */
-  public async rollbackDescription(): Promise<void> {
+  public rollbackDescription(): Promise<void> {
     this.logger.debug("SessionDescriptionHandler.rollbackDescription");
-    const peerConnection = this._peerConnection;
-    if (peerConnection === undefined) {
-      throw new Error("Peer connection closed.");
-    }
-    const signalingState = peerConnection.signalingState;
-    if (signalingState !== "have-local-offer" && signalingState !== "have-remote-offer") {
-      return;
-    }
-
-    // A rollback does not restore the direction of the transceivers.
-    peerConnection.getTransceivers().forEach((transceiver, index) => {
-      const direction = this.priorDirections[index];
-      if (direction && direction !== transceiver.direction) {
-        transceiver.direction = direction;
-      }
-    });
-
-    const local = peerConnection.currentLocalDescription;
-    const remote = peerConnection.currentRemoteDescription;
-    if (signalingState === "have-remote-offer" || !local || !remote) {
-      return peerConnection.setLocalDescription({ type: "rollback" });
-    }
-
-    // Chromium stops the playout when a local offer to hold is applied and a rollback does not start it again. Moreover,
-    // rolling back the first local offer of the side which answered the call drops the transport. So instead of rolling
-    // back, replace the offer by the current local description and answer it with the current remote description.
-    // The DTLS roles have to remain what they are, so if the remote description was an offer it is given its role.
-    const remoteRole = /a=setup:active/.test(local.sdp) ? "passive" : "active";
-    const remoteSdp = remote.sdp.replace(/a=setup:actpass/g, `a=setup:${remoteRole}`);
-    try {
-      await peerConnection.setLocalDescription({
-        type: "offer",
-        sdp: local.sdp.replace(/a=setup:(active|passive)/g, "a=setup:actpass")
-      });
-      await peerConnection.setRemoteDescription({ type: "answer", sdp: remoteSdp });
-    } catch (error) {
-      // An offer which added a media section cannot be replaced by one without it.
-      this.logger.debug("SessionDescriptionHandler.rollbackDescription - offer not replaced, rolling back - " + error);
-      await peerConnection.setLocalDescription({ type: "rollback" });
-      await peerConnection.setRemoteDescription({ type: "offer", sdp: remoteSdp });
-      await peerConnection.setLocalDescription(await peerConnection.createAnswer());
-    }
+    // The operations pending on a peer connection never settle once it is closed.
+    return Promise.race([
+      this.rollbackPeerConnection(),
+      new Promise<void>((resolve, reject) => (this.rejectRollback = reject))
+    ]);
   }
 
   /**
@@ -969,6 +934,68 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
       }
     });
     return this.iceGatheringCompletePromise;
+  }
+
+  /**
+   * Rolls back the offer applied to the peer connection, if any, and restores the media.
+   */
+  private async rollbackPeerConnection(): Promise<void> {
+    const peerConnection = this._peerConnection;
+    if (peerConnection === undefined) {
+      throw new Error("Peer connection closed.");
+    }
+    const signalingState = peerConnection.signalingState;
+    if (signalingState !== "have-local-offer" && signalingState !== "have-remote-offer") {
+      return;
+    }
+
+    const setDirections = (directions: Array<RTCRtpTransceiverDirection | null>): void => {
+      peerConnection.getTransceivers().forEach((transceiver, index) => {
+        const direction = directions[index];
+        if (direction && transceiver.direction !== "stopped") {
+          transceiver.direction = direction;
+        }
+      });
+    };
+    const currentDirections = peerConnection.getTransceivers().map((transceiver) => transceiver.currentDirection);
+
+    // A rollback does not restore the direction of the transceivers.
+    setDirections(this.priorDirections);
+
+    const local = peerConnection.currentLocalDescription;
+    const remote = peerConnection.currentRemoteDescription;
+    if (!local || !remote) {
+      return peerConnection.setLocalDescription({ type: "rollback" });
+    }
+
+    // The DTLS roles have to remain what they are, so if the remote description was an offer it is given its role.
+    const remoteRole = /a=setup:active/.test(local.sdp) ? "passive" : "active";
+    const remoteSdp = remote.sdp.replace(/a=setup:actpass/g, `a=setup:${remoteRole}`);
+
+    // Chromium stops the playout when a local offer to hold is applied and a rollback does not start it again. Moreover,
+    // rolling back the first local offer of the side which answered the call drops the transport. So instead of rolling
+    // back, replace the offer by the current local description and answer it with the current remote description.
+    if (signalingState === "have-local-offer") {
+      try {
+        await peerConnection.setLocalDescription({
+          type: "offer",
+          sdp: local.sdp.replace(/a=setup:(active|passive)/g, "a=setup:actpass")
+        });
+        return await peerConnection.setRemoteDescription({ type: "answer", sdp: remoteSdp });
+      } catch (error) {
+        // For example, an offer which added a media section cannot be replaced by one without it.
+        this.logger.debug("SessionDescriptionHandler.rollbackPeerConnection - offer not replaced - " + error);
+      }
+    }
+
+    // Likewise Chromium stops sending when a remote offer to hold is applied and a rollback does not start it again.
+    // So roll back and then answer the current remote description, with the directions which are in effect.
+    await peerConnection.setLocalDescription({ type: "rollback" });
+    await peerConnection.setRemoteDescription({ type: "offer", sdp: remoteSdp });
+    setDirections(currentDirections);
+    const answer = await peerConnection.createAnswer();
+    setDirections(this.priorDirections);
+    await peerConnection.setLocalDescription(answer);
   }
 
   /**
