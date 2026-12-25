@@ -327,6 +327,16 @@ describe("BroadSoft Event: hold", () => {
     expect(invited).toBe(false); // hold in RINGING/DIALING must not execute
   });
 
+  it("applyHoldAction passes the delegate to the re-INVITE", async () => {
+    const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
+    const session = { state: SessionState.Established, invite } as unknown as Session;
+    const requestDelegate = { onReject: jasmine.createSpy("onReject") };
+    await applyHoldAction(session, requestDelegate);
+    expect(invite.calls.mostRecent().args[0].requestDelegate).toBe(requestDelegate);
+    await applyHoldAction(session);
+    expect(invite.calls.mostRecent().args[0].requestDelegate).toBeUndefined();
+  });
+
   it("holdModifier rewrites SDP directions", async () => {
     const desc = { type: "offer" as RTCSdpType, sdp: "v=0\r\na=sendrecv\r\n" };
     const out = await holdModifier(desc);
@@ -395,6 +405,25 @@ describe("applyTalkAction", () => {
     expect(invite).toHaveBeenCalledTimes(1);
     const modifiers = invite.calls.mostRecent().args[0].sessionDescriptionHandlerModifiers;
     expect(modifiers).toEqual([resumeModifier]);
+  });
+
+  it("passes the delegate to the resume re-INVITE", async () => {
+    const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
+    const session = { state: SessionState.Established, invite } as unknown as Session;
+    const requestDelegate = { onReject: jasmine.createSpy("onReject") };
+    await applyTalkAction(session, TalkAction.Talk, requestDelegate);
+    expect(invite.calls.mostRecent().args[0].requestDelegate).toBe(requestDelegate);
+    await applyTalkAction(session, TalkAction.Talk);
+    expect(invite.calls.mostRecent().args[0].requestDelegate).toBeUndefined();
+  });
+
+  it("does not call the delegate when it accepts a ringing Invitation", async () => {
+    const invitation = makeRingingInvitation();
+    const requestDelegate = jasmine.createSpyObj("OutgoingRequestDelegate", ["onAccept", "onReject"]);
+    await applyTalkAction(invitation, TalkAction.Talk, requestDelegate);
+    expect(invitation.accept).toHaveBeenCalledTimes(1);
+    expect(requestDelegate.onAccept).not.toHaveBeenCalled();
+    expect(requestDelegate.onReject).not.toHaveBeenCalled();
   });
 
   it("does nothing while Establishing", async () => {
