@@ -21,7 +21,7 @@ import { parseCallInfoHeader } from "../../../../lib/api/broadsoft/call-info-par
 import { BroadSoftEvent, TalkAction, HoldAction } from "../../../../lib/api/broadsoft/types.js";
 import { SessionTerminatedError } from "../../../../lib/api/exceptions/session-terminated.js";
 import { Invitation } from "../../../../lib/api/invitation.js";
-import { Notification, Session, SessionState } from "../../../../lib/api/index.js";
+import { Notification, Session, SessionInviteOptions, SessionState } from "../../../../lib/api/index.js";
 
 describe("BroadSoft Remote Control", () => {
   describe("parseEventHeader", () => {
@@ -302,18 +302,22 @@ describe("BroadSoft Event: hold", () => {
     expect(held).toBe(HoldAction.Hold);
   });
 
-  it("applyHoldAction sends re-INVITE with hold modifier only when Established", async () => {
+  it("applyHoldAction sends re-INVITE with the hold option only when Established", async () => {
     let invited = false;
+    let options: SessionInviteOptions = {};
     const session = {
       state: SessionState.Established,
       sessionDescriptionHandlerOptions: {},
-      invite: (opts: unknown) => {
+      invite: (opts: SessionInviteOptions) => {
         invited = true;
+        options = opts;
         return Promise.resolve(opts);
       }
     } as unknown as Session;
     await applyHoldAction(session);
     expect(invited).toBe(true);
+    expect(options.sessionDescriptionHandlerOptions as unknown).toEqual({ hold: true });
+    expect(options.sessionDescriptionHandlerModifiers).toEqual([]);
 
     invited = false;
     const initial = {
@@ -398,13 +402,32 @@ describe("applyTalkAction", () => {
     const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
     const session = {
       state: SessionState.Established,
-      sessionDescriptionHandlerOptions: {},
+      sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true }, hold: true },
       invite
     } as unknown as Session;
     await applyTalkAction(session, TalkAction.Talk);
     expect(invite).toHaveBeenCalledTimes(1);
-    const modifiers = invite.calls.mostRecent().args[0].sessionDescriptionHandlerModifiers;
-    expect(modifiers).toEqual([resumeModifier]);
+    const options = invite.calls.mostRecent().args[0];
+    expect(options.sessionDescriptionHandlerOptions).toEqual({
+      constraints: { audio: true, video: true },
+      hold: false
+    });
+    expect(options.sessionDescriptionHandlerModifiers).toEqual([]);
+  });
+
+  it("keeps the options which the application has set for re-INVITEs, as does applyHoldAction", async () => {
+    const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
+    const session = {
+      state: SessionState.Established,
+      sessionDescriptionHandlerOptions: { iceGatheringTimeout: 500, constraints: { audio: true } },
+      sessionDescriptionHandlerOptionsReInvite: { iceGatheringTimeout: 123, hold: true },
+      invite
+    } as unknown as Session;
+    const kept = { iceGatheringTimeout: 123, constraints: { audio: true } };
+    await applyTalkAction(session, TalkAction.Talk);
+    expect(invite.calls.mostRecent().args[0].sessionDescriptionHandlerOptions).toEqual({ ...kept, hold: false });
+    await applyHoldAction(session);
+    expect(invite.calls.mostRecent().args[0].sessionDescriptionHandlerOptions).toEqual({ ...kept, hold: true });
   });
 
   it("passes the delegate to the resume re-INVITE", async () => {
@@ -466,14 +489,18 @@ describe("handleRemoteControlNotify (request variant)", () => {
     const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
     const session = {
       state: SessionState.Established,
-      sessionDescriptionHandlerOptions: {},
+      sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true }, hold: false },
       invite
     } as unknown as Session;
     const handled = await handleRemoteControlNotify(session, makeRequest("hold", ""), { enabled: true });
     expect(handled).toBe(true);
     expect(invite).toHaveBeenCalledTimes(1);
-    const modifiers = invite.calls.mostRecent().args[0].sessionDescriptionHandlerModifiers;
-    expect(modifiers).toEqual([holdModifier]);
+    const options = invite.calls.mostRecent().args[0];
+    expect(options.sessionDescriptionHandlerOptions).toEqual({
+      constraints: { audio: true, video: true },
+      hold: true
+    });
+    expect(options.sessionDescriptionHandlerModifiers).toEqual([]);
   });
 
   it("invokes the talk callback exactly once", async () => {

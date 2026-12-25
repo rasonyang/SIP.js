@@ -9,6 +9,7 @@ import { OutgoingRequestDelegate } from "../../core/messages/outgoing-request.js
 import { Invitation } from "../invitation.js";
 import { Notification } from "../notification.js";
 import { Session } from "../session.js";
+import { SessionDescriptionHandlerOptions } from "../session-description-handler.js";
 import { SessionState } from "../session-state.js";
 import {
   BroadSoftEvent,
@@ -184,17 +185,72 @@ export function parseNotifyBody(
   return parseBodyFromMessage(request.message, eventType);
 }
 
+/** The options for a re-INVITE which holds or resumes. Those the application has set are kept. */
+function reinviteOptions(session: Session, hold: boolean): SessionDescriptionHandlerOptions {
+  const options = {
+    ...session.sessionDescriptionHandlerOptions,
+    ...session.sessionDescriptionHandlerOptionsReInvite,
+    hold
+  };
+  return options;
+}
+
+/** The peer connections which pauseSendingWhileHeld() watches. */
+const watched = new WeakSet<RTCPeerConnection>();
+
+/**
+ * Sends no media while the call is held, and sends again as soon as it is not, whoever resumes the call.
+ *
+ * A held call is `sendonly`, so the microphone would be sent to the peer. The tracks are left alone, since whether they
+ * are enabled is how the application mutes.
+ */
+function pauseSendingWhileHeld(session: Session): void {
+  // Only the web session description handler has a peer connection.
+  const handler = session.sessionDescriptionHandler as { peerConnection?: RTCPeerConnection } | undefined;
+  const peerConnection = handler?.peerConnection;
+  if (!peerConnection || watched.has(peerConnection)) {
+    return;
+  }
+  const update = (): void => {
+    if (peerConnection.signalingState !== "stable") {
+      return;
+    }
+    // If the re-INVITE has been refused, the session has restored the prior options by now.
+    const hold = (session.sessionDescriptionHandlerOptionsReInvite as { hold?: boolean }).hold === true;
+    peerConnection.getTransceivers().forEach(({ sender, currentDirection }) => {
+      // The application may have resumed the call with resumeModifier, which leaves the option in force.
+      const held = hold && currentDirection !== "sendrecv";
+      const parameters = sender.getParameters();
+      parameters.encodings.forEach((encoding) => (encoding.active = !held));
+      sender.setParameters(parameters).catch((error: Error) => {
+        session.userAgent
+          .getLogger("sip.BroadSoft")
+          .warn(`Failed to ${held ? "pause" : "resume"} sending: ${error.message}`);
+      });
+    });
+    if (!hold) {
+      peerConnection.removeEventListener("signalingstatechange", update);
+      watched.delete(peerConnection);
+    }
+  };
+  peerConnection.addEventListener("signalingstatechange", update);
+  watched.add(peerConnection);
+}
+
 /**
  * Apply a talk action to a session according to BroadSoft specification
  *
  * @remarks
  * Per BroadSoft spec, Event: talk means "answer" or "resume":
  * - If session is in Initial state (ringing): Accept the call (send 200 OK with SDP)
- * - If session is in Established state: Send re-INVITE with a=sendrecv to resume from hold
+ * - If session is in Established state: Send re-INVITE to resume from hold, with a=sendrecv, or with a=recvonly
+ *   if the peer holds the call too
  * - Otherwise: No action taken
  *
  * TalkAction.Mute performs no SIP signaling and no media operation; it is only
  * surfaced to the application via the onTalkEvent callback.
+ *
+ * To resume, the session description handler must support the `hold` option, as the web one does.
  *
  * @param session - The session to apply the action to
  * @param action - The talk action (only TalkAction.Talk triggers SIP signaling)
@@ -218,10 +274,10 @@ export async function applyTalkAction(
       throw new Error("Cannot accept - session is not an Invitation");
     }
   } else if (session.state === SessionState.Established) {
-    // Session is established - send re-INVITE with sendrecv to resume from hold
+    // Session is established - send re-INVITE to resume from hold
     await session.invite({
-      sessionDescriptionHandlerOptions: session.sessionDescriptionHandlerOptions,
-      sessionDescriptionHandlerModifiers: [resumeModifier],
+      sessionDescriptionHandlerOptions: reinviteOptions(session, false),
+      sessionDescriptionHandlerModifiers: [], // replaces a holdModifier the application may have set
       requestDelegate
     });
   }
@@ -235,8 +291,8 @@ export async function applyTalkAction(
  * The transformation is applied to every direction attribute in the description
  * (session-level and media-level). A media section that was *originally* sendonly
  * for reasons unrelated to hold (e.g. a one-way stream) is also rewritten to
- * sendrecv; if that matters for your application, manage hold state via the
- * session description handler's `hold` option instead.
+ * sendrecv. The `hold` option of the web session description handler does not
+ * preserve such directions either.
  */
 export function resumeModifier(description: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> {
   if (!description.sdp) {
@@ -280,6 +336,10 @@ export function holdModifier(description: RTCSessionDescriptionInit): Promise<RT
  * Only acts when the session is Established; all other states are a no-op
  * (hold in ringing/dialing/terminated states must not execute).
  *
+ * While the call is held no media is sent, until it is resumed by a talk action or otherwise.
+ *
+ * The session description handler must support the `hold` option, as the web one does.
+ *
  * @param session - The session to apply the action to
  * @param requestDelegate - Delegate for the re-INVITE
  */
@@ -287,9 +347,10 @@ export async function applyHoldAction(session: Session, requestDelegate?: Outgoi
   if (session.state !== SessionState.Established) {
     return;
   }
+  pauseSendingWhileHeld(session);
   await session.invite({
-    sessionDescriptionHandlerOptions: session.sessionDescriptionHandlerOptions,
-    sessionDescriptionHandlerModifiers: [holdModifier],
+    sessionDescriptionHandlerOptions: reinviteOptions(session, true),
+    sessionDescriptionHandlerModifiers: [], // replaces a resumeModifier the application may have set
     requestDelegate
   });
 }
