@@ -4,12 +4,6 @@
 
 import { IncomingNotifyRequest } from "../../../../lib/core/messages/methods/notify.js";
 import {
-  parseEventHeader,
-  parseNotifyBody,
-  isBroadSoftNotify,
-  parseEventHeaderFromNotification,
-  parseNotifyBodyFromNotification,
-  isBroadSoftNotification,
   handleRemoteControlNotification,
   handleRemoteControlNotify,
   applyTalkAction,
@@ -17,8 +11,16 @@ import {
   holdModifier,
   resumeModifier
 } from "../../../../lib/api/broadsoft/remote-control.js";
-import { parseCallInfoHeader } from "../../../../lib/api/broadsoft/call-info-parser.js";
-import { BroadSoftEvent, TalkAction, HoldAction } from "../../../../lib/api/broadsoft/types.js";
+import { parseCallInfoHeader } from "../../../../lib/extensions/broadsoft/call-info-parser.js";
+import {
+  parseEventHeader,
+  parseNotifyBody,
+  isBroadSoftNotify,
+  parseEventHeaderFromNotification,
+  parseNotifyBodyFromNotification,
+  isBroadSoftNotification
+} from "../../../../lib/extensions/broadsoft/notify-parser.js";
+import { BroadSoftEvent, TalkAction, HoldAction } from "../../../../lib/extensions/broadsoft/types.js";
 import { SessionTerminatedError } from "../../../../lib/api/exceptions/session-terminated.js";
 import { Invitation } from "../../../../lib/api/invitation.js";
 import { Notification, Session, SessionInviteOptions, SessionState } from "../../../../lib/api/index.js";

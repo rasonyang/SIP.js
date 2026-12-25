@@ -1,6 +1,6 @@
 import { applyHoldAction, applyTalkAction, holdModifier, resumeModifier } from "../../../../lib/api/broadsoft/index.js";
 import { Invitation, Inviter, Session, SessionInviteOptions, SessionState } from "../../../../lib/api/index.js";
-import { TalkAction } from "../../../../lib/api/broadsoft/types.js";
+import { TalkAction } from "../../../../lib/extensions/broadsoft/types.js";
 import { IncomingResponse } from "../../../../lib/core/index.js";
 import {
   defaultSessionDescriptionHandlerFactory,

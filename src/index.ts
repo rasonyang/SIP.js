@@ -7,6 +7,10 @@ export { name, version };
 // Export api
 export * from "./api/index.js";
 
+// Export namespaced BroadSoft extension
+import * as BroadSoft from "./extensions/broadsoft/index.js";
+export { BroadSoft };
+
 // Export grammar
 export * from "./grammar/index.js";
 

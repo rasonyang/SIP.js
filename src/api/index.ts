@@ -58,4 +58,3 @@ export * from "./user-agent-delegate.js";
 export * from "./user-agent-options.js";
 export * from "./user-agent-state.js";
 export * from "./user-agent.js";
-export * as BroadSoft from "./broadsoft/index.js";
