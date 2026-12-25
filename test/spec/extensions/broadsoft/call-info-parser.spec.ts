@@ -8,7 +8,7 @@ import {
   extractCallInfoHeaders,
   getAutoAnswerDelay,
   hasAutoAnswer
-} from "../../../../lib/api/broadsoft/call-info-parser.js";
+} from "../../../../lib/extensions/broadsoft/call-info-parser.js";
 
 describe("BroadSoft Call-Info Parser", () => {
   describe("parseCallInfoHeader", () => {

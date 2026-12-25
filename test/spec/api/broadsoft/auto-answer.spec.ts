@@ -6,7 +6,7 @@ import { SessionTerminatedError } from "../../../../lib/api/exceptions/session-t
 import { Invitation } from "../../../../lib/api/invitation.js";
 import { IncomingRequestMessage } from "../../../../lib/core/messages/incoming-request-message.js";
 import { handleAutoAnswer, shouldAutoAnswer } from "../../../../lib/api/broadsoft/auto-answer.js";
-import { AutoAnswerOptions } from "../../../../lib/api/broadsoft/types.js";
+import { AutoAnswerOptions } from "../../../../lib/extensions/broadsoft/types.js";
 
 /** Build a fake Invitation exposing only what handleAutoAnswer touches. */
 function makeInvitation(

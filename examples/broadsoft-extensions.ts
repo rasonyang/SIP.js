@@ -9,7 +9,7 @@
  * 2. NOTIFY (Event: talk) - Remote Control Event for answering/resuming calls
  */
 
-import { BroadSoft, Invitation, UserAgent, UserAgentOptions, Web } from "../src/api/index.js";
+import { BroadSoft, Invitation, UserAgent, UserAgentOptions, Web } from "../src/index.js";
 
 // Configure UserAgent
 const userAgentOptions: UserAgentOptions = {

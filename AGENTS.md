@@ -5,7 +5,8 @@ A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own
 ## Layout
 
 - `src/core`: SIP messages, transactions and dialogs
-- `src/api`: the public API (`UserAgent`, `Session`, `Invitation`) and the BroadSoft extension
+- `src/api`: the public API (`UserAgent`, `Session`, `Invitation`)
+- `src/extensions/broadsoft`: the BroadSoft extension. Parts of it are still in `src/api/broadsoft` (#14)
 - `src/platform/web`: WebRTC, the WebSocket transport, `SessionManager` and `SimpleUser`
 - `test`: Jasmine specs, with fakes in `test/support`
 - `chrome-extension`: a separate project which builds from `../src`

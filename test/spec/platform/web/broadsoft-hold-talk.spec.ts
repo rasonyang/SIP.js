@@ -1,5 +1,5 @@
 import { applyHoldAction, applyTalkAction, holdModifier, resumeModifier } from "../../../../lib/api/broadsoft/index.js";
-import { TalkAction } from "../../../../lib/api/broadsoft/types.js";
+import { TalkAction } from "../../../../lib/extensions/broadsoft/types.js";
 import {
   Invitation,
   Inviter,
