@@ -8,7 +8,7 @@ A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own
 - `src/api`: the public API (`UserAgent`, `Session`, `Invitation`)
 - `src/extensions/broadsoft`: the BroadSoft extension. `src/api/broadsoft` only forwards to it
 - `src/platform/web`: WebRTC, the WebSocket transport, `SessionManager` and `SimpleUser`
-- `test`: Jasmine specs, with fakes in `test/support`
+- `test`: Vitest specs, with fakes in `test/support`
 - `lib`, `dist` and `src/grammar/pegjs/dist` are generated. Do not edit them.
 
 ## Commands

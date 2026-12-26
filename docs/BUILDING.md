@@ -41,14 +41,11 @@ Run `npm run build-lib` to regenerate the `lib` folder.
 
 ## Tests
 
-SIP.js includes integration and units implemented using [Jasmine](https://jasmine.github.io/).
-Run the tests as follows:
+SIP.js includes integration and unit tests implemented using [Vitest](https://vitest.dev/).
+Most of them run in Node.js. Those which need WebRTC run in Chrome, without a window, so Chrome has to be installed.
+The tests use the compiled version of SIP.js, so build it first. Run the tests as follows:
 ```
 $ npm run test
-```
-or
-```
-$ npm run test-browser
 ```
 
 ## Changes in SIP.js grammar

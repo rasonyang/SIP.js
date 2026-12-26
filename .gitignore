@@ -1,4 +1,3 @@
-_SpecRunner.html
 .DS_Store
 npm-debug.log
 sip.js-*.tgz
@@ -7,9 +6,3 @@ dist/
 lib/
 src/Grammar/dist/*
 src/**/*.js
-test/spec/*.spec.js
-test/spec/api/*.js
-test/spec/core/*.js
-test/spec/extensions/broadsoft/*.js
-test/spec/platform/web/*.js
-test/support/**/*.js
