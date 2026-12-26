@@ -722,7 +722,8 @@ export class SessionDialog extends Dialog implements Session {
       const requireHeader = message.getHeader("require");
       const rseqHeader = message.getHeader("rseq");
       const rseq = requireHeader && requireHeader.includes("100rel") && rseqHeader ? Number(rseqHeader) : undefined;
-      if (rseq) {
+      // 0 is not a valid value, but SIP.js up to 0.22.0 may start with it and then waits for the PRACK.
+      if (rseq !== undefined && !isNaN(rseq)) {
         // Handling of subsequent reliable provisional responses for the same
         // initial request follows the same rules as above, with the following
         // difference: reliable provisional responses are guaranteed to be in
@@ -733,7 +734,7 @@ export class SessionDialog extends Dialog implements Session {
         // UAC.  An implementation MAY discard the response, or MAY cache the
         // response in the hopes of receiving the missing responses.
         // https://tools.ietf.org/html/rfc3262#section-4
-        if (this.rseq && this.rseq + 1 !== rseq) {
+        if (this.rseq !== undefined && this.rseq + 1 !== rseq) {
           return false;
         }
 
@@ -747,7 +748,7 @@ export class SessionDialog extends Dialog implements Session {
         // initialized to the RSeq header field in the first reliable
         // provisional response received for the initial request.
         // https://tools.ietf.org/html/rfc3262#section-4
-        this.rseq = this.rseq ? this.rseq + 1 : rseq;
+        this.rseq = rseq;
       }
     }
 

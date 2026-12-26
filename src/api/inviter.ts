@@ -962,7 +962,8 @@ export class Inviter extends Session {
     const requireHeader = response.getHeader("require");
     const rseqHeader = response.getHeader("rseq");
     const rseq = requireHeader && requireHeader.includes("100rel") && rseqHeader ? Number(rseqHeader) : undefined;
-    const responseReliable = !!rseq;
+    // 0 is not a valid value, but SIP.js up to 0.22.0 may start with it and then waits for the PRACK.
+    const responseReliable = rseq !== undefined && !isNaN(rseq);
 
     const extraHeaders: Array<string> = [];
     if (responseReliable) {
