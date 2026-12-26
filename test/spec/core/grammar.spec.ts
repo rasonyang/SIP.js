@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { Grammar, NameAddrHeader, URI } from "../../../lib/grammar/index.js";
 
 // TODO:
@@ -200,7 +199,6 @@ describe("Core Grammar", () => {
     cseqHas("method", "CHICKEN");
   });
 
-  // eslint-disable-next-line max-len
   const challengeString =
     'Digest realm =  "[1:ABCD::abc]", nonce =  "31d0a89ed7781ce6877de5cb032bf114", qop="AUTH,autH-INt", algorithm =  md5  ,  stale =  TRUE , opaque = "00000188"';
   describe("challenge parsed from '" + challengeString + "'", () => {

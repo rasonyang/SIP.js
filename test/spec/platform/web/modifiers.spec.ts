@@ -1,4 +1,3 @@
-/* eslint-disable max-len */
 import { beforeEach, describe, expect, it } from "vitest";
 import * as Modifiers from "../../../../lib/platform/web/modifiers/index.js";
 

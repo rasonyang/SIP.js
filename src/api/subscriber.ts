@@ -359,7 +359,6 @@ export class Subscriber extends Subscription {
       extraHeaders: this.extraHeaders,
       body: this.body ? fromBodyLegacy(this.body) : undefined
     };
-    // eslint-disable-next-line @typescript-eslint/no-use-before-define
     this.subscriberRequest = new SubscriberRequest(
       this._userAgent.userAgentCore,
       this.targetURI,

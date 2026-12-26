@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
-/* eslint-disable @typescript-eslint/no-use-before-define */
 import {
   Notification,
   Subscriber,
@@ -463,7 +462,6 @@ describe("API Subscription", () => {
               notifierDialog = new NotifierDialog(bob.userAgent.userAgentCore, dialogState);
               // FIXME: As we don't currently have a real notifiation dialog, hack in what we need for these test
               // TODO: Should just write a proper one
-              // eslint-disable-next-line @typescript-eslint/unbound-method
               const receiveRequestOriginal = notifierDialog.receiveRequest;
               notifierDialog.receiveRequest = (message: IncomingRequestMessage): void => {
                 receiveRequestOriginal.call(notifierDialog, message);

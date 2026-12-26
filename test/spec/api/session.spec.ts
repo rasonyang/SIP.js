@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
-/* eslint-disable @typescript-eslint/unbound-method */
-/* eslint-disable @typescript-eslint/no-use-before-define */
 import {
   Invitation,
   Inviter,

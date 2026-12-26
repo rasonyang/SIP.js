@@ -246,7 +246,6 @@ export class UserAgentServer implements IncomingRequest {
       onStateChange: (newState) => {
         if (newState === TransactionState.Terminated) {
           // Remove the terminated transaction from the core.
-          // eslint-disable-next-line @typescript-eslint/no-use-before-define
           this.core.userAgentServers.delete(userAgentServerId);
           this.dispose();
         }

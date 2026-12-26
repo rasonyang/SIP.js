@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-namespace */
-/* eslint-disable no-inner-declarations */
 import * as pegGrammar from "./pegjs/dist/grammar.js";
 
 import { NameAddrHeader } from "./name-addr-header.js";

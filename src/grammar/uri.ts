@@ -169,7 +169,6 @@ export class URI extends Parameters {
     for (const header in this.headers) {
       // eslint-disable-next-line no-prototype-builtins
       if (this.headers.hasOwnProperty(header)) {
-        // eslint-disable-next-line @typescript-eslint/no-for-in-array
         for (const idx in this.headers[header]) {
           // eslint-disable-next-line no-prototype-builtins
           if (this.headers[header].hasOwnProperty(idx)) {
