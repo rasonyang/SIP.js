@@ -33,7 +33,6 @@
     "typescript"
   ],
   "devDependencies": {
-    "@types/jasmine": "^4.3.0",
     "@typescript-eslint/eslint-plugin": "^5.40.1",
     "@typescript-eslint/parser": "^5.40.1",
     "@vitest/browser-playwright": "^5.1.2",
@@ -42,15 +41,6 @@
     "eslint-config-prettier": "^8.5.0",
     "eslint-plugin-prettier": "^4.2.1",
     "eslint-plugin-tree-shaking": "^1.10.0",
-    "jasmine-core": "^4.4.0",
-    "karma": "^6.4.1",
-    "karma-chrome-launcher": "^3.1.1",
-    "karma-cli": "^2.0.0",
-    "karma-jasmine": "^5.1.0",
-    "karma-jasmine-html-reporter": "^2.0.0",
-    "karma-mocha-reporter": "^2.2.5",
-    "karma-sourcemap-loader": "^0.3.8",
-    "karma-webpack": "^5.0.0",
     "mock-socket": "^9.1.5",
     "peggy": "^1.2.0",
     "playwright": "^1.66.1",
@@ -76,13 +66,11 @@
     "build-test": "tsc -p test",
     "build": "npm run generate-grammar && npm run build-lib",
     "build-and-test": "npm run build && npm run test",
-    "build-and-test-browser": "npm run build && npm run test-browser",
     "copy-dist-files": "cp dist/sip.js dist/sip-$npm_package_version.js && cp dist/sip.min.js dist/sip-$npm_package_version.min.js",
     "generate-grammar": "node build/grammarGenerator.cjs",
     "lint": "eslint --ext .ts .",
     "lint-fix": "eslint --ext .ts --fix .",
-    "test": "npm run build-test && vitest run && karma start karma.conf.cjs --reporters mocha --browsers ChromeHeadlessFakeMediaStream --single-run",
-    "test-browser": "npm run build-test && sleep 2 && (open http://localhost:9876/debug.html &) && karma start karma.conf.cjs --reporters kjhtml --no-single-run",
+    "test": "npm run build-test && vitest run",
     "version": "sed -i '' \"s/LIBRARY_VERSION = .*/LIBRARY_VERSION = \\\"$npm_package_version\\\";/\" src/version.ts"
   }
 }
