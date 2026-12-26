@@ -2,13 +2,13 @@
 
 You just need to have [Node.js](http://nodejs.org/) and [Git](http://git-scm.com/).
 
-Development is currently being done using Node.js version 16.
+Development is currently being done using Node.js version 24.
 
 ## How to build SIP.js
 
 Clone a copy of the main SIP.js git repository by running:
 ```
-$ git clone https://github.com/onsip/SIP.js.git
+$ git clone https://github.com/rasonyang/SIP.js.git
 ```
 
 Enter the directory
@@ -26,7 +26,14 @@ Build and test
 $ npm run build-and-test
 ```
 
-The compiled version of SIP.js will be available in the `lib/` folder. The bundled versions of SIP.js will be available in the `dist/` subdirectory in both flavors. There are copies of each file with the version number in the title in that subdirectory as well.
+The compiled version of SIP.js will be available in the `lib/` folder.
+
+Build the bundles
+```
+$ npm run build-bundles
+```
+
+The bundled versions of SIP.js will be available in the `dist/` subdirectory in both flavors. There are copies of each file with the version number in the title in that subdirectory as well.
 
 ## Development 
 
@@ -41,12 +48,12 @@ $ npm run test
 ```
 or
 ```
-$ npm run browser-test
+$ npm run test-browser
 ```
 
 ## Changes in SIP.js grammar
 
-If you modify `src/grammar/src/grammar.pegjs` you will need to recompile SIP.js grammar files.
+If you modify `src/grammar/pegjs/src/grammar.pegjs` you will need to recompile SIP.js grammar files.
 For that run the following task:
 ```
 $ npm run generate-grammar

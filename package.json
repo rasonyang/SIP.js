@@ -12,7 +12,7 @@
   "sideEffects": false,
   "type": "module",
   "types": "./lib/index.d.ts",
-  "homepage": "https://sipjs.com",
+  "homepage": "https://github.com/rasonyang/SIP.js",
   "author": "OnSIP <developer@onsip.com> (https://sipjs.com/aboutus/)",
   "contributors": [
     {
