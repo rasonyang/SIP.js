@@ -204,9 +204,9 @@ enum HoldAction {
 - `applyHoldAction(session: Session, requestDelegate?: OutgoingRequestDelegate): Promise<void>`
   - Manually apply a hold action (hold re-INVITE; no-op unless Established)
 - Both resolve when the re-INVITE has been sent. To learn whether the peer
-  accepted or refused it, pass a `requestDelegate` with `onAccept` and
-  `onReject`. When `applyTalkAction` accepts a ringing call there is no
-  re-INVITE, so the delegate is not called.
+  accepted or refused it, pass a `requestDelegate` with `onAccept`, `onReject`
+  and, for a 3xx response, `onRedirect`. When `applyTalkAction` accepts a
+  ringing call there is no re-INVITE, so the delegate is not called.
 - Both add the `hold` option to the options set for the session and its
   re-INVITEs, and clear the modifiers set for re-INVITEs.
 - While the call is held no media is sent. The tracks are not disabled for that,

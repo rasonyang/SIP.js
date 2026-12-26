@@ -1383,6 +1383,18 @@ export class SessionManager {
       throw new Error("Session's session description handler not instance of SessionDescriptionHandler.");
     }
 
+    const undoHold = (): void => {
+      const managedSession = this.sessionManaged(session);
+      if (managedSession !== undefined) {
+        managedSession.held = !hold; // this was preemptively set so undo on failure
+        this.enableReceiverTracks(session, !managedSession.held);
+        this.enableSenderTracks(session, !managedSession.held && !managedSession.muted);
+        if (this.delegate && this.delegate.onCallHold) {
+          this.delegate.onCallHold(session, managedSession.held);
+        }
+      }
+    };
+
     const options: SessionInviteOptions = {
       requestDelegate: {
         onAccept: (): void => {
@@ -1396,17 +1408,13 @@ export class SessionManager {
             }
           }
         },
+        onRedirect: (): void => {
+          this.logger.warn(`[${session.id}] Re-invite request was redirected`);
+          undoHold();
+        },
         onReject: (): void => {
           this.logger.warn(`[${session.id}] Re-invite request was rejected`);
-          const managedSession = this.sessionManaged(session);
-          if (managedSession !== undefined) {
-            managedSession.held = !hold; // this was preemptively set so undo on failure
-            this.enableReceiverTracks(session, !managedSession.held);
-            this.enableSenderTracks(session, !managedSession.held && !managedSession.muted);
-            if (this.delegate && this.delegate.onCallHold) {
-              this.delegate.onCallHold(session, managedSession.held);
-            }
-          }
+          undoHold();
         }
       }
     };
