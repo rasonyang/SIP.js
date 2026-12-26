@@ -15,6 +15,7 @@ import {
   SessionDescriptionHandler
 } from "../../../../lib/platform/web/index.js";
 import { connectUserFake, makeUserFake, UserFake } from "../../../support/api/user-fake.js";
+import { fakeMediaStreamFactory, localIceOptions } from "../../../support/platform/web/fake-media.js";
 
 /**
  * A call held with applyHoldAction() and resumed with applyTalkAction() goes on, whatever re-INVITE the peer sends
@@ -72,7 +73,7 @@ describe("BroadSoft hold and talk with the web session description handler", () 
     return energy;
   }
 
-  /** True as soon as audio is received and played, false if there is none in time. The fake microphone beeps once a second. */
+  /** True as soon as audio is received and played, false if there is none in time. */
   async function isHearing(session: Session, timeout = 3000): Promise<boolean> {
     const start = await audioEnergy(session);
     for (const end = Date.now() + timeout; Date.now() < end; await sleep(50)) {
@@ -111,8 +112,8 @@ describe("BroadSoft hold and talk with the web session description handler", () 
   beforeEach(async () => {
     audio = [];
     const options = {
-      sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(),
-      sessionDescriptionHandlerFactoryOptions: { iceGatheringTimeout: 500 }
+      sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(fakeMediaStreamFactory),
+      sessionDescriptionHandlerFactoryOptions: localIceOptions
     };
     alice = await makeUserFake("alice", "example.com", "Alice", options);
     bob = await makeUserFake("bob", "example.com", "Bob", options);

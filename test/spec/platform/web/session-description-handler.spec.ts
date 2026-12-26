@@ -1,11 +1,13 @@
 import { Logger } from "../../../../lib/core/index.js";
 import {
-  defaultMediaStreamFactory,
   defaultSessionDescriptionHandlerFactory,
-  SessionDescriptionHandlerFactoryOptions,
-  SessionDescriptionHandler
+  SessionDescriptionHandler,
+  SessionDescriptionHandlerOptions,
+  SessionManager
 } from "../../../../lib/platform/web/index.js";
 import { BodyAndContentType, Session, UserAgent } from "../../../../lib/index.js";
+import { TransportFake } from "../../../support/api/transport-fake.js";
+import { fakeMediaStreamFactory, localIceOptions } from "../../../support/platform/web/fake-media.js";
 
 const splitFields = (body: string): Array<string> => body.split(/\r?\n/);
 
@@ -61,8 +63,8 @@ const exactlyZeroField = (startsWith: string): jasmine.AsymmetricMatcher<string>
 // https://testrtc.com/manipulating-getusermedia-available-devices/
 // http://webrtc.github.io/webrtc-org/testing/
 
-// We're using default SessionDescriptionHandlerFactory
-const sessionDescriptionHandlerFactory = defaultSessionDescriptionHandlerFactory();
+// We're using default SessionDescriptionHandlerFactory, with media which needs no device
+const sessionDescriptionHandlerFactory = defaultSessionDescriptionHandlerFactory(fakeMediaStreamFactory);
 
 // A console logger
 const logger = console as unknown as Logger;
@@ -75,15 +77,17 @@ const session = {
   } as unknown as UserAgent
 } as Session;
 
-// Options for the SessionDescriptionHandlerFactory
-const sessionDescriptionHandlerFactoryOptions: SessionDescriptionHandlerFactoryOptions = {
-  iceGatheringTimeout: 500
-};
-
 // Helper class for testing the timeout on waiting for ICE to complete
 class SessionDescriptionHandlerTimeoutTest extends SessionDescriptionHandler {
   public sessionDescription: RTCSessionDescriptionInit | undefined;
   public waitForIceGatheringCompleteTimedOut = false;
+  public onWaitForIceGatheringComplete: (() => void) | undefined;
+
+  protected waitForIceGatheringComplete(restart?: boolean, timeout?: number): Promise<void> {
+    const complete = super.waitForIceGatheringComplete(restart, timeout);
+    this.onWaitForIceGatheringComplete && this.onWaitForIceGatheringComplete();
+    return complete;
+  }
 
   protected getLocalSessionDescription(): Promise<RTCSessionDescription> {
     this.logger.debug("SessionDescriptionHandlerTimeoutTest.getLocalSessionDescription");
@@ -118,17 +122,64 @@ describe("Web SessionDescriptionHandler", () => {
     // jasmine.clock().uninstall();
   });
 
+  describe("defaults", () => {
+    // Only reads the configuration: without an offer nothing asks the server.
+    it("the peer connection has the STUN server", () => {
+      const sdh = defaultSessionDescriptionHandlerFactory()(session) as SessionDescriptionHandler;
+      const urls = sdh.peerConnection?.getConfiguration().iceServers?.map((server) => server.urls);
+      expect(urls).toEqual([["stun:stun.l.google.com:19302"]]);
+      sdh.close();
+    });
+
+    // The only test with the microphone of the browser. All others use the fake media, which need no device.
+    it("a call of the SessionManager sends the audio of the microphone", async () => {
+      const getUserMedia = spyOn(navigator.mediaDevices, "getUserMedia").and.callThrough();
+      const manager = new SessionManager("wss://example.com", {
+        aor: "sip:alice@example.com",
+        userAgentOptions: {
+          transportConstructor: TransportFake,
+          sessionDescriptionHandlerFactoryOptions: localIceOptions
+        }
+      });
+      await manager.connect();
+      const call = await manager.call("sip:bob@example.com");
+      expect(getUserMedia.calls.allArgs()).toEqual([[{ audio: true, video: false }]]);
+      const microphone = await getUserMedia.calls.first().returnValue;
+      const { peerConnection } = call.sessionDescriptionHandler as SessionDescriptionHandler;
+      expect(peerConnection?.getSenders().map((sender) => sender.track?.id)).toEqual(
+        microphone.getTracks().map((track) => track.id)
+      );
+      expect(microphone.getTracks().map((track) => track.readyState)).toEqual(["live"]);
+      await manager.disconnect();
+    });
+  });
+
   describe("ICE Gathering Timeout Tests", () => {
     let sdh: SessionDescriptionHandlerTimeoutTest;
 
+    /** Calls getDescription() and, once it waits for ICE gathering, lets 4500 ms pass to see if that times out. */
+    async function getDescription(options?: SessionDescriptionHandlerOptions): Promise<void> {
+      const waiting = new Promise<void>((resolve) => (sdh.onWaitForIceGatheringComplete = resolve));
+      let description: Promise<unknown>;
+      jasmine.clock().install();
+      try {
+        description = sdh.getDescription(options);
+        await Promise.race([waiting, description]);
+        jasmine.clock().tick(4500);
+      } finally {
+        jasmine.clock().uninstall();
+      }
+      // If it timed out, getLocalSessionDescription() is called before the next task.
+      await new Promise((resolve) => setTimeout(resolve));
+      if (sdh.waitForIceGatheringCompleteTimedOut) {
+        await description;
+      }
+    }
+
     describe("default configuration", () => {
-      beforeEach((done) => {
-        sdh = new SessionDescriptionHandlerTimeoutTest(logger, defaultMediaStreamFactory());
-        const id = setTimeout(() => done(), 4500);
-        sdh.getDescription().then(() => {
-          clearTimeout(id);
-          done();
-        });
+      beforeEach(async () => {
+        sdh = new SessionDescriptionHandlerTimeoutTest(logger, fakeMediaStreamFactory);
+        await getDescription();
       });
 
       afterEach(() => {
@@ -141,15 +192,11 @@ describe("Web SessionDescriptionHandler", () => {
     });
 
     describe("timeout passed via configuration", () => {
-      beforeEach((done) => {
-        sdh = new SessionDescriptionHandlerTimeoutTest(logger, defaultMediaStreamFactory(), {
+      beforeEach(async () => {
+        sdh = new SessionDescriptionHandlerTimeoutTest(logger, fakeMediaStreamFactory, {
           iceGatheringTimeout: 50
         });
-        const id = setTimeout(() => done(), 4500);
-        sdh.getDescription().then(() => {
-          clearTimeout(id);
-          done();
-        });
+        await getDescription();
       });
 
       afterEach(() => {
@@ -162,15 +209,11 @@ describe("Web SessionDescriptionHandler", () => {
     });
 
     describe("timeout passed via configuration - zero timeout", () => {
-      beforeEach((done) => {
-        sdh = new SessionDescriptionHandlerTimeoutTest(logger, defaultMediaStreamFactory(), {
+      beforeEach(async () => {
+        sdh = new SessionDescriptionHandlerTimeoutTest(logger, fakeMediaStreamFactory, {
           iceGatheringTimeout: 0
         });
-        const id = setTimeout(() => done(), 4500);
-        sdh.getDescription().then(() => {
-          clearTimeout(id);
-          done();
-        });
+        await getDescription();
       });
 
       afterEach(() => {
@@ -183,17 +226,9 @@ describe("Web SessionDescriptionHandler", () => {
     });
 
     describe("timeout passed via getDescription()", () => {
-      beforeEach((done) => {
-        sdh = new SessionDescriptionHandlerTimeoutTest(logger, defaultMediaStreamFactory());
-        const id = setTimeout(() => done(), 4500);
-        sdh
-          .getDescription({
-            iceGatheringTimeout: 50
-          })
-          .then(() => {
-            clearTimeout(id);
-            done();
-          });
+      beforeEach(async () => {
+        sdh = new SessionDescriptionHandlerTimeoutTest(logger, fakeMediaStreamFactory);
+        await getDescription({ iceGatheringTimeout: 50 });
       });
 
       afterEach(() => {
@@ -206,17 +241,9 @@ describe("Web SessionDescriptionHandler", () => {
     });
 
     describe("timeout passed via getDescription() - zero timeout", () => {
-      beforeEach((done) => {
-        sdh = new SessionDescriptionHandlerTimeoutTest(logger, defaultMediaStreamFactory());
-        const id = setTimeout(() => done(), 4500);
-        sdh
-          .getDescription({
-            iceGatheringTimeout: 0
-          })
-          .then(() => {
-            clearTimeout(id);
-            done();
-          });
+      beforeEach(async () => {
+        sdh = new SessionDescriptionHandlerTimeoutTest(logger, fakeMediaStreamFactory);
+        await getDescription({ iceGatheringTimeout: 0 });
       });
 
       afterEach(() => {
@@ -229,19 +256,11 @@ describe("Web SessionDescriptionHandler", () => {
     });
 
     describe("timeout passed via configuration and via getDescription, getDescription wins - without test timeout", () => {
-      beforeEach((done) => {
-        sdh = new SessionDescriptionHandlerTimeoutTest(logger, defaultMediaStreamFactory(), {
-          iceGatheringTimeout: 6000 // this should be longer than 4500 timeout below so it gets cleared
+      beforeEach(async () => {
+        sdh = new SessionDescriptionHandlerTimeoutTest(logger, fakeMediaStreamFactory, {
+          iceGatheringTimeout: 6000 // longer than the 4500 ms which pass
         });
-        const id = setTimeout(() => done(), 4500);
-        sdh
-          .getDescription({
-            iceGatheringTimeout: 50
-          })
-          .then(() => {
-            clearTimeout(id);
-            done();
-          });
+        await getDescription({ iceGatheringTimeout: 50 });
       });
 
       afterEach(() => {
@@ -254,23 +273,11 @@ describe("Web SessionDescriptionHandler", () => {
     });
 
     describe("timeout passed via configuration and via getDescription, getDescription wins - with test timeout", () => {
-      beforeEach((done) => {
-        sdh = new SessionDescriptionHandlerTimeoutTest(logger, defaultMediaStreamFactory(), {
+      beforeEach(async () => {
+        sdh = new SessionDescriptionHandlerTimeoutTest(logger, fakeMediaStreamFactory, {
           iceGatheringTimeout: 50
         });
-        const id = setTimeout(() => done(), 4500);
-        sdh
-          .getDescription({
-            iceGatheringTimeout: 6000 // this should be longer than 4500 timeout above so it does not clear
-          })
-          .then(() => {
-            clearTimeout(id);
-            done();
-          })
-          .catch(() => {
-            // the ICE gathering timeout will trigger at 6000 after this test is done and the SDH is already closed,
-            // so here we are catching the uncaught error that gets thrown.
-          });
+        await getDescription({ iceGatheringTimeout: 6000 }); // longer than the 4500 ms which pass
       });
 
       afterEach(() => {
@@ -283,19 +290,11 @@ describe("Web SessionDescriptionHandler", () => {
     });
 
     describe("timeout passed via configuration and via getDescription, getDescription wins - zero timeout", () => {
-      beforeEach((done) => {
-        sdh = new SessionDescriptionHandlerTimeoutTest(logger, defaultMediaStreamFactory(), {
-          iceGatheringTimeout: 6000 // this should be longer than 4500 timeout below so it gets cleared
+      beforeEach(async () => {
+        sdh = new SessionDescriptionHandlerTimeoutTest(logger, fakeMediaStreamFactory, {
+          iceGatheringTimeout: 6000 // longer than the 4500 ms which pass
         });
-        const id = setTimeout(() => done(), 4500);
-        sdh
-          .getDescription({
-            iceGatheringTimeout: 0
-          })
-          .then(() => {
-            clearTimeout(id);
-            done();
-          });
+        await getDescription({ iceGatheringTimeout: 0 });
       });
 
       afterEach(() => {
@@ -332,7 +331,7 @@ describe("Web SessionDescriptionHandler", () => {
     };
 
     beforeEach(() => {
-      sdh1 = sessionDescriptionHandlerFactory(session, sessionDescriptionHandlerFactoryOptions);
+      sdh1 = sessionDescriptionHandlerFactory(session, localIceOptions);
       sdh1LocalOnAddTrackSpy = jasmine.createSpy("sdh1LocalOnAddTrackSpy");
       sdh1LocalOnRemoveTrackSpy = jasmine.createSpy("sdh1LocalOnRemoveTrackSpy");
       sdh1RemoteOnAddTrackSpy = jasmine.createSpy("sdh1RemoteOnAddTrackSpy");
@@ -342,7 +341,7 @@ describe("Web SessionDescriptionHandler", () => {
       sdh1.remoteMediaStream.onaddtrack = sdh1RemoteOnAddTrackSpy;
       sdh1.remoteMediaStream.onremovetrack = sdh1RemoteOnRemoveTrackSpy;
 
-      sdh2 = sessionDescriptionHandlerFactory(session, sessionDescriptionHandlerFactoryOptions);
+      sdh2 = sessionDescriptionHandlerFactory(session, localIceOptions);
       sdh2LocalOnAddTrackSpy = jasmine.createSpy("sdh2LocalOnAddTrackSpy");
       sdh2LocalOnRemoveTrackSpy = jasmine.createSpy("sdh2LocalOnRemoveTrackSpy");
       sdh2RemoteOnAddTrackSpy = jasmine.createSpy("sdh2RemoteOnAddTrackSpy");
