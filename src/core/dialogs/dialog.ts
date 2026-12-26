@@ -26,7 +26,10 @@ export class Dialog {
    * @param core - User agent core.
    * @param dialogState - Initial dialog state.
    */
-  protected constructor(protected core: UserAgentCore, protected dialogState: DialogState) {
+  protected constructor(
+    protected core: UserAgentCore,
+    protected dialogState: DialogState
+  ) {
     this.core.dialogs.set(this.id, this);
   }
 

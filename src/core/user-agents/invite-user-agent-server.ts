@@ -29,7 +29,11 @@ export class InviteUserAgentServer extends UserAgentServer implements IncomingIn
   /** The early dialog, if any. */
   private earlyDialog: SessionDialog | undefined;
 
-  constructor(protected core: UserAgentCore, message: IncomingRequestMessage, delegate?: IncomingRequestDelegate) {
+  constructor(
+    protected core: UserAgentCore,
+    message: IncomingRequestMessage,
+    delegate?: IncomingRequestDelegate
+  ) {
     super(InviteServerTransaction, core, message, delegate);
   }
 

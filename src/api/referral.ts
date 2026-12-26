@@ -14,7 +14,10 @@ export class Referral {
   private inviter: Inviter | undefined;
 
   /** @internal */
-  public constructor(private incomingReferRequest: IncomingReferRequest, private session: Session) {}
+  public constructor(
+    private incomingReferRequest: IncomingReferRequest,
+    private session: Session
+  ) {}
 
   public get referTo(): NameAddrHeader {
     const referTo = this.incomingReferRequest.message.parseHeader("refer-to");
