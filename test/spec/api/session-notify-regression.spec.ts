@@ -43,7 +43,7 @@ function makeSession(state: SessionState): Session & { delegateNotifications: un
   return session;
 }
 
-function makeNotifyRequest(eventHeader: string | undefined): IncomingNotifyRequest & { accept: Mock } {
+function makeNotifyRequest(eventHeader: string | undefined): IncomingNotifyRequest & { accept: Mock; reject: Mock } {
   return {
     message: {
       getHeader: (name: string) => (name.toLowerCase() === "event" ? eventHeader : undefined),
@@ -51,7 +51,7 @@ function makeNotifyRequest(eventHeader: string | undefined): IncomingNotifyReque
     },
     accept: vi.fn(),
     reject: vi.fn()
-  } as unknown as IncomingNotifyRequest & { accept: Mock };
+  } as unknown as IncomingNotifyRequest & { accept: Mock; reject: Mock };
 }
 
 function dispatch(session: Session, request: IncomingNotifyRequest): void {
@@ -107,7 +107,7 @@ describe("Session.onNotifyRequest state rule", () => {
     expect(session.delegateNotifications.length).toBe(0);
   });
 
-  it("drops Event: talk while Terminating or Terminated", () => {
+  it("does not tell the delegate of Event: talk while Terminating or Terminated", () => {
     for (const state of [SessionState.Terminating, SessionState.Terminated]) {
       const session = makeSession(state);
       dispatch(session, makeNotifyRequest("talk"));
@@ -115,13 +115,14 @@ describe("Session.onNotifyRequest state rule", () => {
     }
   });
 
-  it("accepts no NOTIFY while Terminating or Terminated", () => {
+  it("refuses every NOTIFY with 481 while Terminating or Terminated", () => {
     for (const state of [SessionState.Terminating, SessionState.Terminated]) {
       for (const event of ["talk", "presence"]) {
         const session = makeSession(state);
         const request = makeNotifyRequest(event);
         dispatch(session, request);
         expect(request.accept, `${event} while ${state}`).not.toHaveBeenCalled();
+        expect(request.reject.mock.calls, `${event} while ${state}`).toStrictEqual([[{ statusCode: 481 }]]);
         expect(session.delegateNotifications.length, `${event} while ${state}`).toBe(0);
       }
     }

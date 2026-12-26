@@ -1061,7 +1061,10 @@ export abstract class Session {
 
     if (this.state !== SessionState.Established) {
       if (this.state !== SessionState.Initial && this.state !== SessionState.Establishing) {
-        this.logger.error(`NOTIFY received while in state ${this.state}, dropping request`);
+        // The early dialog of a declined or cancelled call stays until the peer has sent the ACK.
+        // Refuse the request as the core does once that dialog is gone.
+        this.logger.warn(`NOTIFY received while in state ${this.state}, rejecting request`);
+        request.reject({ statusCode: 481 });
         return;
       }
       // A server sends a remote control NOTIFY (by default Event: talk/hold) on the early
