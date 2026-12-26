@@ -6,10 +6,6 @@ This library provides an implementation of the core Session Initiation Protocol 
 
 The library is intended to provide an implemenation the RFC specification details usable as building blocks for a "higher level" interface. All but the most advanced applications should find the "higher level" [API](./api.md) framework which is built on top of this core library to be a sufficient integration point. Many applications may find the even higher level abstraction provided by the [SimpleUser](./simple-user.md) class to be optimial.
 
-## Reference Documentation
-
-* [Core Library Reference](./core/sip.js.md)
-
 ## Getting Started
 
 First, read the [RFC](https://tools.ietf.org/html/rfc3261). Then look at the source code.

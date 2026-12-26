@@ -23,25 +23,21 @@ Herein lies software enabling Session Initiation Protocol (SIP) internet endpoin
 * SimpleUser class
   * [Demo](../demo/README.md)
   * [Overview](./simple-user.md)
-  * [Reference](./simple-user/sip.js.md)
 * SessionManager class
   * [Overview](./session-manager.md)
-  * [Reference](./session-manager/sip.js.md)
 * API framework
   * [Overview](./api.md)
-  * [Reference](./api/sip.js.md)
 * Core library
   * [Overview](./core.md)
-  * [Reference](./core/sip.js.md)
 
 Additional supporting implementations of classes for use with web browser environments are provided...
 
 * SessionDescriptionHandler - WebRTC session description handler
   * [Overview](./session-description-handler.md)
-  * [Reference](./session-description-handler/sip.js.md)
 * Transport - SIP over secure WebSocket
   * [Overview](./transport.md)
-  * [Reference](./transport/sip.js.md)
+
+The reference is in the types of the package, the `.d.ts` files.
 
 ### SimpleUser class
 
