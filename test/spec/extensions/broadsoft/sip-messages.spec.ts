@@ -19,6 +19,7 @@ import {
   SwitchRequestOptions
 } from "../../../support/api/switch-fake.js";
 import { makeUserFake, UserFake } from "../../../support/api/user-fake.js";
+import { localIceOptions } from "../../../support/platform/web/fake-media.js";
 
 /**
  * What the BroadSoft extension does, seen from the wire: a switch sends SIP messages as text to a phone, which is the
@@ -391,7 +392,7 @@ describe("BroadSoft SIP messages", () => {
         sessionDescriptionHandlerFactory: Web.defaultSessionDescriptionHandlerFactory(() =>
           Promise.resolve(audioStream())
         ),
-        sessionDescriptionHandlerFactoryOptions: { iceGatheringTimeout: 500 }
+        sessionDescriptionHandlerFactoryOptions: localIceOptions
       });
     });
 

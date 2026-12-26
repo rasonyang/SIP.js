@@ -9,6 +9,7 @@ import {
 } from "../../../../lib/platform/web/index.js";
 import { TransportFake } from "../../../support/api/transport-fake.js";
 import { connectUserFake, makeUserFake, UserFake } from "../../../support/api/user-fake.js";
+import { fakeMediaStreamFactory, localIceOptions } from "../../../support/platform/web/fake-media.js";
 
 /**
  * After a re-INVITE which was answered with a 3xx the session is as it was before, and only onRedirect is called.
@@ -107,8 +108,8 @@ describe("Redirected re-INVITE with the web session description handler", () => 
   beforeEach(async () => {
     audio = [];
     const options = {
-      sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(),
-      sessionDescriptionHandlerFactoryOptions: { iceGatheringTimeout: 500 }
+      sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(fakeMediaStreamFactory),
+      sessionDescriptionHandlerFactoryOptions: localIceOptions
     };
     alice = await makeUserFake("alice", "example.com", "Alice", options);
     bob = await makeUserFake("bob", "example.com", "Bob", options);
@@ -224,7 +225,8 @@ describe("Redirected re-INVITE with the web session description handler", () => 
       aor: "sip:carol@example.com",
       userAgentOptions: {
         transportConstructor: TransportFake,
-        sessionDescriptionHandlerFactoryOptions: { iceGatheringTimeout: 500 }
+        sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(fakeMediaStreamFactory),
+        sessionDescriptionHandlerFactoryOptions: localIceOptions
       }
     });
     const onCallHold = jasmine.createSpy("onCallHold");

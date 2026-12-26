@@ -9,6 +9,7 @@ import {
 } from "../../../../lib/platform/web/index.js";
 import { TransportFake } from "../../../support/api/transport-fake.js";
 import { connectUserFake, makeUserFake, UserFake } from "../../../support/api/user-fake.js";
+import { fakeMedia, fakeMediaStreamFactory, localIceOptions } from "../../../support/platform/web/fake-media.js";
 
 /**
  * After a refused re-INVITE the session is as it was before.
@@ -126,7 +127,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
     return energy;
   }
 
-  /** True as soon as audio is received and played, false if there is none in time. The fake microphone beeps once a second. */
+  /** True as soon as audio is received and played, false if there is none in time. */
   async function isHearing(session: Session, timeout = 1500): Promise<boolean> {
     const start = await audioEnergy(session);
     for (const end = Date.now() + timeout; Date.now() < end; await sleep(50)) {
@@ -168,8 +169,8 @@ describe("Refused re-INVITE with the web session description handler", () => {
   beforeEach(async () => {
     audio = [];
     const options = {
-      sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(),
-      sessionDescriptionHandlerFactoryOptions: { iceGatheringTimeout: 500 }
+      sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(fakeMediaStreamFactory),
+      sessionDescriptionHandlerFactoryOptions: localIceOptions
     };
     alice = await makeUserFake("alice", "example.com", "Alice", options);
     bob = await makeUserFake("bob", "example.com", "Bob", options);
@@ -367,14 +368,15 @@ describe("Refused re-INVITE with the web session description handler", () => {
       ]) {
         it(`goes on when an own re-INVITE ${own} at change ${change} of refusing an offer of the peer`, async () => {
           const video = { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } };
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+          const stream = await fakeMedia.get({ audio: true, video: true });
           let now = (): void => fail("Not waiting.");
           const moment = new Promise<void>((resolve) => (now = resolve));
-          spyOn(navigator.mediaDevices, "getUserMedia").and.callFake(() => moment.then(() => stream));
+          const getMedia = spyOn(fakeMedia, "get").and.callFake(() => moment.then(() => stream));
           let changes = 0;
           let outcome: Promise<string> | undefined = own === "is sent" ? undefined : reinvite(me, video);
           peerConnection(me).addEventListener("signalingstatechange", () => {
             if (++changes === change) {
+              expect(getMedia.calls.count()).toBe(own === "is sent" ? 0 : 1);
               outcome = outcome || reinvite(me);
               now();
             }
@@ -392,16 +394,15 @@ describe("Refused re-INVITE with the web session description handler", () => {
       }
 
       it("rolls back an offer of the peer which cannot be answered while an own re-INVITE waits for the camera", async () => {
-        const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        const getMedia = fakeMedia.get;
         let allowCamera = (): void => fail("The camera was not asked for.");
         const allowed = new Promise<void>((resolve) => (allowCamera = resolve));
-        spyOn(navigator.mediaDevices, "getUserMedia").and.callFake((constraints) =>
-          allowed.then(() => getUserMedia(constraints))
-        );
+        const camera = spyOn(fakeMedia, "get").and.callFake((constraints) => allowed.then(() => getMedia(constraints)));
         const own = reinvite(me, { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } });
         failNextAnswer(me);
         expect(await reinvite(peer)).toBe("refused 488");
         expect(peerConnection(me).signalingState).toBe("stable");
+        expect(camera).toHaveBeenCalledTimes(1);
         allowCamera();
         expect(await inTime(own)).toBe("accepted");
         expect(me.state).toBe(SessionState.Established);
@@ -546,7 +547,8 @@ describe("Refused re-INVITE with the web session description handler", () => {
       aor: "sip:carol@example.com",
       userAgentOptions: {
         transportConstructor: TransportFake,
-        sessionDescriptionHandlerFactoryOptions: { iceGatheringTimeout: 500 }
+        sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(fakeMediaStreamFactory),
+        sessionDescriptionHandlerFactoryOptions: localIceOptions
       }
     });
     await manager.connect();
@@ -576,7 +578,10 @@ describe("Refused re-INVITE with the web session description handler", () => {
 
   it("rollbackDescription() rolls back a first offer, and does nothing if there is none", async () => {
     const inviter = new Inviter(alice.userAgent, bob.uri);
-    const sdh = defaultSessionDescriptionHandlerFactory()(inviter) as SessionDescriptionHandler;
+    const sdh = defaultSessionDescriptionHandlerFactory(fakeMediaStreamFactory)(
+      inviter,
+      localIceOptions
+    ) as SessionDescriptionHandler;
     await sdh.getDescription();
     expect(sdh.peerConnection?.signalingState).toBe("have-local-offer");
     await sdh.rollbackDescription();
@@ -589,7 +594,11 @@ describe("Refused re-INVITE with the web session description handler", () => {
   it("rollbackDescription() restores the directions when an offer of the peer could not be answered", async () => {
     const inviter = new Inviter(alice.userAgent, bob.uri);
     const [mine, theirs] = [0, 1].map(
-      () => defaultSessionDescriptionHandlerFactory()(inviter) as SessionDescriptionHandler
+      () =>
+        defaultSessionDescriptionHandlerFactory(fakeMediaStreamFactory)(
+          inviter,
+          localIceOptions
+        ) as SessionDescriptionHandler
     );
     const options = { constraints: { audio: true, video: true } };
     await mine.setDescription((await theirs.getDescription(options)).body, options);

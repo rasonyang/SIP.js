@@ -49,9 +49,15 @@ module.exports = function(config) {
     customLaunchers: {
       // --use-fake-ui-for-media-stream avoids the need to grant camera/microphone permissions.
       // --use-fake-device-for-media-stream feeds a test pattern to getUserMedia() instead of live camera input.
+      // --autoplay-policy=no-user-gesture-required lets an AudioContext run without a click. Without it the tone of
+      // test/support/platform/web/fake-media.ts is silent.
       ChromeHeadlessFakeMediaStream: {
         base: 'ChromeHeadless',
-        flags: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+        flags: [
+          '--use-fake-ui-for-media-stream',
+          '--use-fake-device-for-media-stream',
+          '--autoplay-policy=no-user-gesture-required'
+        ]
       }
     },
 
