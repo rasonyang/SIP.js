@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from "vitest";
 /**
  * Regression tests for the remote control NOTIFY in Session and Invitation:
  *
@@ -42,15 +43,15 @@ function makeSession(state: SessionState): Session & { delegateNotifications: un
   return session;
 }
 
-function makeNotifyRequest(eventHeader: string | undefined): IncomingNotifyRequest & { accept: jasmine.Spy } {
+function makeNotifyRequest(eventHeader: string | undefined): IncomingNotifyRequest & { accept: Mock } {
   return {
     message: {
       getHeader: (name: string) => (name.toLowerCase() === "event" ? eventHeader : undefined),
       body: ""
     },
-    accept: jasmine.createSpy("accept"),
-    reject: jasmine.createSpy("reject")
-  } as unknown as IncomingNotifyRequest & { accept: jasmine.Spy };
+    accept: vi.fn(),
+    reject: vi.fn()
+  } as unknown as IncomingNotifyRequest & { accept: Mock };
 }
 
 function dispatch(session: Session, request: IncomingNotifyRequest): void {
@@ -110,7 +111,7 @@ describe("Session.onNotifyRequest state rule", () => {
     for (const state of [SessionState.Terminating, SessionState.Terminated]) {
       const session = makeSession(state);
       dispatch(session, makeNotifyRequest("talk"));
-      expect(session.delegateNotifications.length).withContext(state).toBe(0);
+      expect(session.delegateNotifications.length, state).toBe(0);
     }
   });
 
@@ -120,8 +121,8 @@ describe("Session.onNotifyRequest state rule", () => {
         const session = makeSession(state);
         const request = makeNotifyRequest(event);
         dispatch(session, request);
-        expect(request.accept).withContext(`${event} while ${state}`).not.toHaveBeenCalled();
-        expect(session.delegateNotifications.length).withContext(`${event} while ${state}`).toBe(0);
+        expect(request.accept, `${event} while ${state}`).not.toHaveBeenCalled();
+        expect(session.delegateNotifications.length, `${event} while ${state}`).toBe(0);
       }
     }
   });
@@ -142,7 +143,7 @@ describe("Invitation early dialog delegate", () => {
     expect(dialog.delegate).toBeDefined();
     // Exactly one handler: onNotify. Anything more re-introduces the regression where
     // early-dialog BYE/INFO/MESSAGE/re-INVITE were dropped without a SIP response.
-    expect(Object.keys(dialog.delegate as object)).toEqual(["onNotify"]);
+    expect(Object.keys(dialog.delegate as object)).toStrictEqual(["onNotify"]);
   });
 
   it("delegates the full request set on confirmed dialogs", () => {
@@ -150,7 +151,7 @@ describe("Invitation early dialog delegate", () => {
     const dialog: { delegate?: object } = {};
     (invitation as unknown as FullDelegateCaller).setupDialogDelegate(dialog);
     const keys = Object.keys(dialog.delegate as object).sort();
-    expect(keys).toEqual([
+    expect(keys).toStrictEqual([
       "onAck",
       "onAckTimeout",
       "onBye",
