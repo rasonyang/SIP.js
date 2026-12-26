@@ -23,7 +23,7 @@ export namespace Grammar {
 
     try {
       pegGrammar.parse(input, options);
-    } catch (e) {
+    } catch {
       options.data = -1;
     }
     return options.data;
