@@ -64,7 +64,7 @@ describe("API Publication", () => {
       publisher = new Publisher(alice.userAgent, bob.uri, "presence", { unpublishOnClose: false });
       await publisher.publish("one");
       await respond("SIP/2.0 200 OK", "SIP-ETag: first", "Expires: 3600");
-      await publisher.publish("two");
+      await publisher.publish("two", { contentType: "application/pidf+xml" });
       await respond("SIP/2.0 200 OK", "SIP-ETag: second", "Expires: 3600");
       await soon(3600 * 900);
     });
@@ -74,14 +74,33 @@ describe("API Publication", () => {
     it("her ua should send a refresh without content", () => {
       expect(alice.transportSendSpy).toHaveBeenCalledTimes(3);
       expect(lastPublish()).toContain("\r\nSIP-If-Match: second\r\n");
+      expect(lastPublish()).not.toContain("Content-Type");
       expect(lastPublish()).toMatch(/\r\n\r\n$/);
     });
 
-    it("her ua should send the last content again", async () => {
+    it("her ua should send the last content again, with its type", async () => {
       await respond(failure);
       expect(alice.transportSendSpy).toHaveBeenCalledTimes(4);
       expect(lastPublish()).toContain(`\r\n${expires}\r\n`);
+      expect(lastPublish()).toContain("\r\nContent-Type: application/pidf+xml\r\n");
       expect(lastPublish()).toMatch(/\r\n\r\ntwo$/);
     });
+  });
+
+  it("Alice publishes without a content type, and it is sent as text/plain", async () => {
+    const publisher = new Publisher(alice.userAgent, bob.uri, "presence", { unpublishOnClose: false });
+    await publisher.publish("one");
+    expect(alice.transportSendSpy.mock.lastCall?.[0]).toContain("\r\nContent-Type: text/plain\r\n");
+    await publisher.dispose();
+  });
+
+  it("Alice publishes with a content type, and it is not kept for what she publishes next", async () => {
+    alice.transportSendSpy.mockImplementation(() => Promise.resolve()); // so that Bob does not refuse
+    const publisher = new Publisher(alice.userAgent, bob.uri, "presence", { unpublishOnClose: false });
+    await publisher.publish("one", { contentType: "application/pidf+xml" });
+    expect(alice.transportSendSpy.mock.lastCall?.[0]).toContain("\r\nContent-Type: application/pidf+xml\r\n");
+    await publisher.publish("two");
+    expect(alice.transportSendSpy.mock.lastCall?.[0]).toContain("\r\nContent-Type: text/plain\r\n");
+    await publisher.dispose();
   });
 });

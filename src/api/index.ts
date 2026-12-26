@@ -32,6 +32,7 @@ export * from "./registerer-register-options.js";
 export * from "./registerer-state.js";
 export * from "./registerer-unregister-options.js";
 export * from "./registerer.js";
+export type { RequestParty } from "./request-party.js";
 export * from "./session-bye-options.js";
 export * from "./session-delegate.js";
 export * from "./session-description-handler-factory.js";

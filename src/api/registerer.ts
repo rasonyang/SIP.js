@@ -11,6 +11,7 @@ import { RegistererOptions } from "./registerer-options.js";
 import { RegistererRegisterOptions } from "./registerer-register-options.js";
 import { RegistererState } from "./registerer-state.js";
 import { RegistererUnregisterOptions } from "./registerer-unregister-options.js";
+import { displayNames } from "./request-party.js";
 import { UserAgent } from "./user-agent.js";
 
 /**
@@ -93,18 +94,15 @@ export class Registerer {
     }
 
     const registrar = this.options.registrar;
-    const fromURI = (this.options.params && this.options.params.fromUri) || userAgent.userAgentCore.configuration.aor;
-    const toURI = (this.options.params && this.options.params.toUri) || userAgent.configuration.uri;
-    const params = this.options.params || {};
     const extraHeaders = (options.extraHeaders || []).slice();
 
     // Build the request
     this.request = userAgent.userAgentCore.makeOutgoingRequestMessage(
       C.REGISTER,
       registrar,
-      fromURI,
-      toURI,
-      params,
+      this.options.from?.uri ?? userAgent.userAgentCore.configuration.aor,
+      this.options.to?.uri ?? userAgent.configuration.uri,
+      displayNames(this.options.from, this.options.to),
       extraHeaders,
       undefined
     );
@@ -154,11 +152,12 @@ export class Registerer {
       expires: Registerer.defaultExpires,
       extraContactHeaderParams: [],
       extraHeaders: [],
+      from: {},
       logConfiguration: true,
-      params: {},
       regId: 0,
       registrar: new URI("sip", "anonymous", "anonymous.invalid"),
-      refreshFrequency: Registerer.defaultRefreshFrequency
+      refreshFrequency: Registerer.defaultRefreshFrequency,
+      to: {}
     };
   }
 

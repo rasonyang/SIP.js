@@ -10,6 +10,7 @@ import { PublisherOptions } from "./publisher-options.js";
 import { PublisherPublishOptions } from "./publisher-publish-options.js";
 import { PublisherState } from "./publisher-state.js";
 import { PublisherUnpublishOptions } from "./publisher-unpublish-options.js";
+import { displayNames } from "./request-party.js";
 import { BodyAndContentType } from "./session-description-handler.js";
 import { UserAgent } from "./user-agent.js";
 
@@ -23,6 +24,8 @@ export class Publisher {
   private target: URI;
   /** The content published last, which is sent again after a 412 or a 423. */
   private content: string | undefined;
+  /** The type of that content. */
+  private contentType = "text/plain";
   private pubRequestBody: string | undefined;
   private pubRequestExpires: number;
   private pubRequestEtag: string | undefined;
@@ -54,7 +57,6 @@ export class Publisher {
     this.userAgent = userAgent;
 
     options.extraHeaders = (options.extraHeaders || []).slice();
-    options.contentType = options.contentType || "text/plain";
 
     if (typeof options.expires !== "number" || options.expires % 1 !== 0) {
       options.expires = 3600;
@@ -73,18 +75,15 @@ export class Publisher {
 
     this.logger = userAgent.getLogger("sip.Publisher");
 
-    const params = options.params || {};
-    const fromURI = params.fromUri ? params.fromUri : userAgent.userAgentCore.configuration.aor;
-    const toURI = params.toUri ? params.toUri : targetURI;
     const extraHeaders = (options.extraHeaders || []).slice();
 
     // Build the request
     this.request = userAgent.userAgentCore.makeOutgoingRequestMessage(
       C.PUBLISH,
       targetURI,
-      fromURI,
-      toURI,
-      params,
+      options.from?.uri ?? userAgent.userAgentCore.configuration.aor,
+      options.to?.uri ?? targetURI,
+      displayNames(options.from, options.to),
       extraHeaders
     );
 
@@ -138,8 +137,8 @@ export class Publisher {
   /**
    * Publish.
    * @param content - Body to publish
+   * @param options - Options bucket. See {@link PublisherPublishOptions} for details.
    */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   public publish(content: string, options: PublisherPublishOptions = {}): Promise<void> {
     // Clean up before the run
     if (this.publishRefreshTimer) {
@@ -149,6 +148,7 @@ export class Publisher {
 
     // is Initial or Modify request
     this.content = content;
+    this.contentType = options.contentType || "text/plain";
     this.pubRequestBody = content;
 
     if (this.pubRequestExpires === 0) {
@@ -233,7 +233,7 @@ export class Publisher {
           if (this.content === undefined) {
             throw new Error("Body undefined.");
           }
-          this.publish(this.content);
+          this.publish(this.content, { contentType: this.contentType });
         } else {
           this.logger.warn("412 response to PUBLISH, recovery failed");
           this.pubRequestExpires = 0;
@@ -251,7 +251,7 @@ export class Publisher {
             if (this.content === undefined) {
               throw new Error("Body undefined.");
             }
-            this.publish(this.content);
+            this.publish(this.content, { contentType: this.contentType });
           } else {
             this.logger.warn("Bad 423 response Min-Expires header received for PUBLISH");
             this.pubRequestExpires = 0;
@@ -329,15 +329,11 @@ export class Publisher {
     }
 
     const ruri = this.target;
-    const params = this.options.params || {};
     let bodyAndContentType: BodyAndContentType | undefined;
     if (this.pubRequestBody !== undefined) {
-      if (this.options.contentType === undefined) {
-        throw new Error("Content type undefined.");
-      }
       bodyAndContentType = {
         body: this.pubRequestBody,
-        contentType: this.options.contentType
+        contentType: this.contentType
       };
     }
     let body: Body | undefined;
@@ -348,9 +344,9 @@ export class Publisher {
     this.request = this.userAgent.userAgentCore.makeOutgoingRequestMessage(
       C.PUBLISH,
       ruri,
-      params.fromUri ? params.fromUri : this.userAgent.userAgentCore.configuration.aor,
-      params.toUri ? params.toUri : this.target,
-      params,
+      this.options.from?.uri ?? this.userAgent.userAgentCore.configuration.aor,
+      this.options.to?.uri ?? this.target,
+      displayNames(this.options.from, this.options.to),
       reqOptions.extraHeaders,
       body
     );
