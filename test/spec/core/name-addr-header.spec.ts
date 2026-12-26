@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from "vitest";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Grammar, NameAddrHeader, URI } from "../../../lib/grammar/index.js";
 
@@ -28,21 +29,21 @@ describe("Core NameAddrHeader", () => {
   });
 
   it("can create a string of itself", () => {
-    expect(name.toString()).toEqual(toStringAll);
+    expect(name.toString()).toStrictEqual(toStringAll);
   });
 
   it("can set the display name to 0", () => {
     name.displayName = "0";
-    expect(name.toString()).toEqual('"0" ' + toStringUri);
+    expect(name.toString()).toStrictEqual('"0" ' + toStringUri);
   });
 
   it('can set the display name to ""', () => {
     name.displayName = "";
-    expect(name.toString()).toEqual(toStringUri);
+    expect(name.toString()).toStrictEqual(toStringUri);
   });
 
   it("has an empty parameters object", () => {
-    expect(name.parameters).toEqual({});
+    expect(name.parameters).toStrictEqual({});
   });
 
   describe("when setting parameter Foo to undefined", () => {
@@ -60,20 +61,20 @@ describe("Core NameAddrHeader", () => {
       });
 
       it('has parameter baz set to "123"', () => {
-        expect(name.getParam("baz")).toEqual("123");
+        expect(name.getParam("baz")).toStrictEqual("123");
       });
 
       it("can create a string of itself", () => {
-        expect(name.toString()).toEqual(toStringAll + ";foo;baz=123");
+        expect(name.toString()).toStrictEqual(toStringAll + ";foo;baz=123");
       });
 
       it("can delete parameter bAz", () => {
-        expect(name.deleteParam("bAz")).toEqual("123");
+        expect(name.deleteParam("bAz")).toStrictEqual("123");
       });
 
       it("can clear its parameters", () => {
         name.clearParams();
-        expect(name.toString()).toEqual(toStringAll);
+        expect(name.toString()).toStrictEqual(toStringAll);
       });
     });
   });
@@ -84,13 +85,13 @@ describe("Core NameAddrHeader", () => {
     });
 
     it("has the same string representation as its clone", () => {
-      expect(name2.toString()).toEqual(name.toString());
+      expect(name2.toString()).toStrictEqual(name.toString());
     });
 
     it("can set the display name of the clone", () => {
       const newDisplayName = "@ł€";
       name2.displayName = newDisplayName;
-      expect(name2.displayName).toEqual(newDisplayName);
+      expect(name2.displayName).toStrictEqual(newDisplayName);
     });
 
     it("has an undefined user", () => {
@@ -114,12 +115,12 @@ describe("Core NameAddrHeader", () => {
     });
 
     it("parses the display name", () => {
-      expect(header.displayName).toEqual("Iñaki ðđøþ");
+      expect(header.displayName).toStrictEqual("Iñaki ðđøþ");
     });
 
     function itsMethod(testName: string, methodName: string, methodArg: string, expected: any): void {
       it(testName, () => {
-        expect(header[methodName](methodArg)).toEqual(expected);
+        expect(header[methodName](methodArg)).toStrictEqual(expected);
       });
     }
 
@@ -132,15 +133,15 @@ describe("Core NameAddrHeader", () => {
     const newDispName = "Foo Bar";
     it('can set the display name to "' + newDispName + '"', () => {
       header.displayName = newDispName;
-      expect(header.displayName).toEqual(newDispName);
+      expect(header.displayName).toStrictEqual(newDispName);
     });
 
     const newDispName2 = undefined;
     it("can set the display name to " + newDispName2, () => {
       header.displayName = newDispName2;
-      expect(header.displayName).toEqual(newDispName2);
+      expect(header.displayName).toStrictEqual(newDispName2);
       // eslint-disable-next-line max-len
-      expect(header.toString()).toEqual(
+      expect(header.toString()).toStrictEqual(
         "<sip:aliCE@versatica.com:6060;transport=tcp;foo=ABc;baz?X-Header-1=AaA1&X-Header-1=AAA2&X-Header-2=BbB>;qwe=QWE;asd"
       );
     });
@@ -148,7 +149,7 @@ describe("Core NameAddrHeader", () => {
     describe("its URI:", () => {
       function itsUriParses(property: string, expected: any): void {
         it("parses the " + property, () => {
-          expect(header.uri[property]).toEqual(expected);
+          expect(header.uri[property]).toStrictEqual(expected);
         });
       }
 
@@ -160,7 +161,7 @@ describe("Core NameAddrHeader", () => {
       function itsUriMethod(methodName: string, methodArg: string, expected: any): void {
         const testName = methodName + '("' + methodArg + '") is ' + JSON.stringify(expected);
         it(testName, () => {
-          expect(header.uri[methodName](methodArg)).toEqual(expected);
+          expect(header.uri[methodName](methodArg)).toStrictEqual(expected);
         });
       }
 

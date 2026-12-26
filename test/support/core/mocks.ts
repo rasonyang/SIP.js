@@ -1,3 +1,4 @@
+import { vi, type Mocked } from "vitest";
 import { SIPExtension, UserAgent, UserAgentRegisteredOptionTags } from "../../../lib/api/index.js";
 import {
   DigestAuthentication,
@@ -18,8 +19,8 @@ import {
 import { URI } from "../../../lib/grammar/index.js";
 import { createRandomToken } from "../../../lib/core/messages/utils.js";
 
-export function connectTransportToUA(transport: jasmine.SpyObj<Transport>, ua: UserAgent): void {
-  transport.send.and.callFake((message: string) => {
+export function connectTransportToUA(transport: Mocked<Transport>, ua: UserAgent): void {
+  transport.send.mockImplementation((message: string) => {
     // console.log(`Sending to ${ua.configuration.displayName}...`);
     // console.log(message);
     const incomingMessage = Parser.parseMessage(message, ua.getLogger("sip.parser"));
@@ -35,8 +36,8 @@ export function connectTransportToUA(transport: jasmine.SpyObj<Transport>, ua: U
   });
 }
 
-export function connectTransportToUAFork(transport: jasmine.SpyObj<Transport>, ua1: UserAgent, ua2: UserAgent): void {
-  transport.send.and.callFake((message: string) => {
+export function connectTransportToUAFork(transport: Mocked<Transport>, ua1: UserAgent, ua2: UserAgent): void {
+  transport.send.mockImplementation((message: string) => {
     // console.log(`Sending to ${ua1.configuration.displayName} and ${ua2.configuration.displayName}...`);
     // console.log(message);
     // Fork into two copies of the message.
@@ -98,70 +99,72 @@ export function connectTransportToUAFork(transport: jasmine.SpyObj<Transport>, u
 }
 
 /** Mocked user agent core delegate factory function. */
-export function makeMockOutgoingRequestDelegate(): jasmine.SpyObj<Required<OutgoingRequestDelegate>> {
-  const delegate = jasmine.createSpyObj<Required<OutgoingRequestDelegate>>("OutgoingRequestDelegate", [
-    "onAccept",
-    "onProgress",
-    "onRedirect",
-    "onReject",
-    "onTrying"
-  ]);
+export function makeMockOutgoingRequestDelegate(): Mocked<Required<OutgoingRequestDelegate>> {
+  const delegate = {
+    onAccept: vi.fn(),
+    onProgress: vi.fn(),
+    onRedirect: vi.fn(),
+    onReject: vi.fn(),
+    onTrying: vi.fn()
+  } as unknown as Mocked<Required<OutgoingRequestDelegate>>;
   return delegate;
 }
 
 /** Mocked user agent core delegate factory function. */
-export function makeMockOutgoingSubscribeRequestDelegate(): jasmine.SpyObj<Required<OutgoingSubscribeRequestDelegate>> {
-  const delegate = jasmine.createSpyObj<Required<OutgoingSubscribeRequestDelegate>>(
-    "OutgoingSubscribeRequestDelegate",
-    ["onAccept", "onProgress", "onRedirect", "onReject", "onTrying", "onNotify", "onNotifyTimeout"]
-  );
+export function makeMockOutgoingSubscribeRequestDelegate(): Mocked<Required<OutgoingSubscribeRequestDelegate>> {
+  const delegate = {
+    onAccept: vi.fn(),
+    onProgress: vi.fn(),
+    onRedirect: vi.fn(),
+    onReject: vi.fn(),
+    onTrying: vi.fn(),
+    onNotify: vi.fn(),
+    onNotifyTimeout: vi.fn()
+  } as unknown as Mocked<Required<OutgoingSubscribeRequestDelegate>>;
   return delegate;
 }
 
 /** Mocked session delegate factory function. */
-export function makeMockSessionDelegate(): jasmine.SpyObj<Required<SessionDelegate>> {
-  const delegate = jasmine.createSpyObj<Required<SessionDelegate>>("SessionDelegate", [
-    "onAck",
-    "onAckTimeout",
-    "onBye",
-    "onInfo",
-    "onInvite",
-    "onMessage",
-    "onNotify",
-    "onPrack",
-    "onRefer"
-  ]);
+export function makeMockSessionDelegate(): Mocked<Required<SessionDelegate>> {
+  const delegate = {
+    onAck: vi.fn(),
+    onAckTimeout: vi.fn(),
+    onBye: vi.fn(),
+    onInfo: vi.fn(),
+    onInvite: vi.fn(),
+    onMessage: vi.fn(),
+    onNotify: vi.fn(),
+    onPrack: vi.fn(),
+    onRefer: vi.fn()
+  } as unknown as Mocked<Required<SessionDelegate>>;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  delegate.onAck.and.callFake((request: IncomingAckRequest) => {
+  delegate.onAck.mockImplementation((request: IncomingAckRequest) => {
     return Promise.resolve();
   });
   return delegate;
 }
 
 /** Mocked subscription delegate factory function. */
-export function makeMockSubscriptionDelegate(): jasmine.SpyObj<Required<SubscriptionDelegate>> {
-  const delegate = jasmine.createSpyObj<Required<SubscriptionDelegate>>("SubscriptionDelegate", ["onNotify"]);
+export function makeMockSubscriptionDelegate(): Mocked<Required<SubscriptionDelegate>> {
+  const delegate = { onNotify: vi.fn() } as unknown as Mocked<Required<SubscriptionDelegate>>;
   return delegate;
 }
 
 /** Mocked transport factory function. */
-export function makeMockTransport(): jasmine.SpyObj<Transport> {
-  const transport = jasmine.createSpyObj<Transport>("Transport", ["send"]);
+export function makeMockTransport(): Mocked<Transport> {
+  const transport = { send: vi.fn() } as unknown as Mocked<Transport>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (transport.protocol as any) = "TEST";
-  transport.send.and.returnValue(Promise.resolve());
+  transport.send.mockReturnValue(Promise.resolve());
   return transport;
 }
 
 /** Mocked user agent core delegate factory function. */
-export function makeMockUserAgentCoreDelegate(): jasmine.SpyObj<Required<UserAgentCoreDelegate>> {
-  const delegate = jasmine.createSpyObj<Required<UserAgentCoreDelegate>>("UserAgentCoreDelegate", [
-    "onInvite",
-    "onMessage",
-    "onNotify",
-    "onRefer"
-  ]);
-  delegate.onInvite.and.callFake((incomingRequest: IncomingInviteRequest) => {
+export function makeMockUserAgentCoreDelegate(): Mocked<Required<UserAgentCoreDelegate>> {
+  const delegate = { onInvite: vi.fn(), onMessage: vi.fn(), onNotify: vi.fn(), onRefer: vi.fn() } as unknown as Mocked<
+    Required<UserAgentCoreDelegate>
+  >;
+  delegate.onInvite.mockImplementation((incomingRequest: IncomingInviteRequest) => {
     incomingRequest.trying();
   });
   return delegate;

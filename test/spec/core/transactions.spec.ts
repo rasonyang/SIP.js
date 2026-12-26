@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 /* eslint-disable @typescript-eslint/unbound-method */
 import {
   ClientTransaction,
@@ -26,23 +27,23 @@ import { URI } from "../../../lib/grammar/index.js";
 // So perhaps in the future...
 
 /** Mocked incoming request factory function. */
-const makeMockIncomingRequest = (method: string): jasmine.SpyObj<IncomingRequestMessage> => {
-  const request = jasmine.createSpyObj<IncomingRequestMessage>("IncomingRequest", ["method", "viaBranch"]);
+const makeMockIncomingRequest = (method: string): Mocked<IncomingRequestMessage> => {
+  const request = { method: vi.fn(), viaBranch: vi.fn() } as unknown as Mocked<IncomingRequestMessage>;
   request.method = method;
   request.viaBranch = "z9hG4bK" + Math.floor(Math.random() * 10000000);
   return request;
 };
 
 /** Mocked incoming response factory function. */
-const makeMockIncomingResponse = (statusCode: number, toTag: string): jasmine.SpyObj<IncomingResponseMessage> => {
-  const response = jasmine.createSpyObj<IncomingResponseMessage>("IncomingResponse", [
-    "statusCode",
-    "toTag",
-    "getHeader"
-  ]);
+const makeMockIncomingResponse = (statusCode: number, toTag: string): Mocked<IncomingResponseMessage> => {
+  const response = {
+    statusCode: vi.fn(),
+    toTag: vi.fn(),
+    getHeader: vi.fn()
+  } as unknown as Mocked<IncomingResponseMessage>;
   response.statusCode = statusCode;
   response.toTag = toTag;
-  response.getHeader.and.callFake((name: string) => {
+  response.getHeader.mockImplementation((name: string) => {
     return `[${name}]`;
   });
   return response;
@@ -52,43 +53,41 @@ type Mutable<T> = { -readonly [P in keyof T]: T[P] };
 const defaultURI = new URI("sip", "example", "onsip.com");
 
 /** Mocked outgoing request factory function. */
-const makeMockOutgoingRequest = (ruri: URI = defaultURI): jasmine.SpyObj<OutgoingRequestMessage> => {
-  const request = jasmine.createSpyObj<Mutable<OutgoingRequestMessage>>("OutgoingRequest", [
-    "callId",
-    "cseq",
-    "method",
-    "ruri",
-    "getHeader",
-    "setViaHeader",
-    "toString"
-  ]);
+const makeMockOutgoingRequest = (ruri: URI = defaultURI): Mocked<OutgoingRequestMessage> => {
+  const request = {
+    callId: vi.fn(),
+    cseq: vi.fn(),
+    method: vi.fn(),
+    ruri: vi.fn(),
+    getHeader: vi.fn(),
+    setViaHeader: vi.fn(),
+    toString: vi.fn()
+  } as unknown as Mocked<Mutable<OutgoingRequestMessage>>;
   request.callId = "onsip";
   request.cseq = 42;
   request.method = "METHOD";
   request.ruri = ruri;
-  request.toString.and.returnValue("request");
-  request.getHeader.and.callFake((name: string) => {
+  request.toString.mockReturnValue("request");
+  request.getHeader.mockImplementation((name: string) => {
     if (name === "via" && request.headers.via) {
       return request.headers.via[0];
     }
     return `[${name}]`;
   });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  request.setViaHeader.and.callFake((branch: string, scheme = "WSS") => {
+  request.setViaHeader.mockImplementation((branch: string, scheme = "WSS") => {
     request.headers.via = [branch];
   });
   request.headers = {};
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-  return request as jasmine.SpyObj<OutgoingRequestMessage>;
+  return request as Mocked<OutgoingRequestMessage>;
 };
 
 /** Mocked transaction user factory function. */
-const makeTransactionUser = (): jasmine.SpyObj<Required<TransactionUser>> => {
-  const user = jasmine.createSpyObj<Required<TransactionUser>>("TransactionUser", [
-    "loggerFactory",
-    "onTransportError",
-    "onStateChange"
-  ]);
+const makeTransactionUser = (): Mocked<Required<TransactionUser>> => {
+  const user = { loggerFactory: vi.fn(), onTransportError: vi.fn(), onStateChange: vi.fn() } as unknown as Mocked<
+    Required<TransactionUser>
+  >;
   const loggerFactory = new LoggerFactory();
   loggerFactory.level = Levels.debug;
   user.loggerFactory = loggerFactory;
@@ -96,14 +95,14 @@ const makeTransactionUser = (): jasmine.SpyObj<Required<TransactionUser>> => {
 };
 
 /** Mocked client transaction user factory function. */
-const makeClientTransactionUser = (): jasmine.SpyObj<Required<ClientTransactionUser>> => {
-  const user = jasmine.createSpyObj<Required<ClientTransactionUser>>("ClientTransactionUser", [
-    "loggerFactory",
-    "onRequestTimeout",
-    "onTransportError",
-    "onStateChange",
-    "receiveResponse"
-  ]);
+const makeClientTransactionUser = (): Mocked<Required<ClientTransactionUser>> => {
+  const user = {
+    loggerFactory: vi.fn(),
+    onRequestTimeout: vi.fn(),
+    onTransportError: vi.fn(),
+    onStateChange: vi.fn(),
+    receiveResponse: vi.fn()
+  } as unknown as Mocked<Required<ClientTransactionUser>>;
   const loggerFactory = new LoggerFactory();
   loggerFactory.level = Levels.debug;
   user.loggerFactory = loggerFactory;
@@ -111,16 +110,16 @@ const makeClientTransactionUser = (): jasmine.SpyObj<Required<ClientTransactionU
 };
 
 /** Mocked server transaction user factory function. */
-const makeServerTransactionUser = (): jasmine.SpyObj<Required<ServerTransactionUser>> => {
+const makeServerTransactionUser = (): Mocked<Required<ServerTransactionUser>> => {
   return makeTransactionUser();
 };
 
 /** Mocked transport factory function. */
-const makeMockTransport = (): jasmine.SpyObj<Transport> => {
-  const transport = jasmine.createSpyObj<Transport>("Transport", ["send"]);
+const makeMockTransport = (): Mocked<Transport> => {
+  const transport = { send: vi.fn() } as unknown as Mocked<Transport>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (transport.protocol as any) = "TEST";
-  transport.send.and.returnValue(Promise.resolve());
+  transport.send.mockReturnValue(Promise.resolve());
   return transport;
 };
 
@@ -148,8 +147,8 @@ describe("Core Transactions", () => {
   const _6xxStatusCodesToTest = [603, 699];
 
   const executeTransactionTests = (transactionFactory: TransactionFactory): void => {
-    let transport: jasmine.SpyObj<Transport>;
-    let user: jasmine.SpyObj<Required<TransactionUser>>;
+    let transport: Mocked<Transport>;
+    let user: Mocked<Required<TransactionUser>>;
     let transaction: Transaction;
 
     describe("is a Transaction, so after construction it...", () => {
@@ -157,7 +156,7 @@ describe("Core Transactions", () => {
         transport = makeMockTransport();
         user = makeTransactionUser();
         transaction = transactionFactory(transport, user);
-        spyOn(transaction, "notifyStateChangeListeners");
+        vi.spyOn(transaction, "notifyStateChangeListeners").mockImplementation(() => undefined);
       });
 
       afterEach(() => {
@@ -166,20 +165,20 @@ describe("Core Transactions", () => {
 
       it("has the correct 'kind' [DEPRECATED]", () => {
         if (transaction instanceof InviteClientTransaction) {
-          expect(transaction.kind).toEqual("ict");
+          expect(transaction.kind).toStrictEqual("ict");
         } else if (transaction instanceof NonInviteClientTransaction) {
-          expect(transaction.kind).toEqual("nict");
+          expect(transaction.kind).toStrictEqual("nict");
         } else if (transaction instanceof InviteServerTransaction) {
-          expect(transaction.kind).toEqual("ist");
+          expect(transaction.kind).toStrictEqual("ist");
         } else if (transaction instanceof NonInviteServerTransaction) {
-          expect(transaction.kind).toEqual("nist");
+          expect(transaction.kind).toStrictEqual("nist");
         } else {
-          expect(transaction.kind).toEqual("a valid transaction kind");
+          expect(transaction.kind).toStrictEqual("a valid transaction kind");
         }
       });
 
       it("has its transport", () => {
-        expect(transaction.transport).toEqual(transport);
+        expect(transaction.transport).toStrictEqual(transport);
       });
 
       it("has an id which is a valid branch paramter", () => {
@@ -196,9 +195,9 @@ describe("Core Transactions", () => {
   // https://tools.ietf.org/html/rfc3261#section-17.1
   describe("ClientTransactions", () => {
     const executeClientTransactionTests = (clientTransactionFactory: ClientTransactionFactory): void => {
-      let request: jasmine.SpyObj<OutgoingRequestMessage>;
-      let transport: jasmine.SpyObj<Transport>;
-      let user: jasmine.SpyObj<Required<ClientTransactionUser>>;
+      let request: Mocked<OutgoingRequestMessage>;
+      let transport: Mocked<Transport>;
+      let user: Mocked<Required<ClientTransactionUser>>;
       let transaction: ClientTransaction;
 
       describe("is a ClientTransaction, so after construction it...", () => {
@@ -214,7 +213,7 @@ describe("Core Transactions", () => {
         });
 
         it("has its outgoing request", () => {
-          expect(transaction.request).toEqual(request);
+          expect(transaction.request).toStrictEqual(request);
         });
 
         it("has updated the Via header of its outgoing request with the branch parameter and transport", () => {
@@ -225,19 +224,19 @@ describe("Core Transactions", () => {
         it("has sent its outgoing request to the transport", () => {
           expect(request.toString).toHaveBeenCalledTimes(1);
           expect(transport.send).toHaveBeenCalledTimes(1);
-          expect(transport.send).toHaveBeenCalledWith(request.toString.calls.first().returnValue);
+          expect(transport.send).toHaveBeenCalledWith(request.toString.mock.results[0].value);
         });
       });
 
       describe("is a ClientTransaction, so after construction with transport error it...", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           request = makeMockOutgoingRequest();
           transport = makeMockTransport();
           user = makeClientTransactionUser();
-          transport.send.and.returnValue(Promise.reject());
+          transport.send.mockReturnValue(Promise.reject());
           transaction = clientTransactionFactory(request, transport, user);
           // the call to onTransportError is async, so give it some time
-          setTimeout(() => done(), 10);
+          await new Promise((resolve) => setTimeout(resolve, 10));
         });
 
         afterEach(() => {
@@ -252,9 +251,9 @@ describe("Core Transactions", () => {
 
     // https://tools.ietf.org/html/rfc3261#section-17.1.1
     describe("InviteClientTransaction", () => {
-      let request: jasmine.SpyObj<OutgoingRequestMessage>;
-      let transport: jasmine.SpyObj<Transport>;
-      let user: jasmine.SpyObj<Required<ClientTransactionUser>>;
+      let request: Mocked<OutgoingRequestMessage>;
+      let transport: Mocked<Transport>;
+      let user: Mocked<Required<ClientTransactionUser>>;
       let transaction: InviteClientTransaction;
 
       const transactionFactory: TransactionFactory = (t: Transport, u: TransactionUser) => {
@@ -278,11 +277,11 @@ describe("Core Transactions", () => {
       const non2xxAckTests = (requestsSent: number): void => {
         it("it MUST generate an ACK and pass it to the transport", () => {
           expect(transport.send).toHaveBeenCalledTimes(requestsSent);
-          expect(transport.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
+          expect(transport.send.mock.lastCall?.[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
         });
 
         it("it MUST generate an ACK with Via that matches original request", () => {
-          expect(transport.send.calls.mostRecent().args[0]).toMatch(
+          expect(transport.send.mock.lastCall?.[0]).toMatch(
             new RegExp(`${request.getHeader("via") ? request.getHeader("via") : "via undef"}`)
           );
         });
@@ -293,7 +292,7 @@ describe("Core Transactions", () => {
         transport = makeMockTransport();
         user = makeClientTransactionUser();
         transaction = new InviteClientTransaction(request, transport, user);
-        spyOn(transaction, "notifyStateChangeListeners");
+        vi.spyOn(transaction, "notifyStateChangeListeners").mockImplementation(() => undefined);
       });
 
       afterEach(() => {
@@ -310,7 +309,7 @@ describe("Core Transactions", () => {
         describe("upon a 1xx response in 'calling' state", () => {
           _1xxStatusCodesToTest.forEach((statusCode) => {
             describe(`a ${statusCode} for example`, () => {
-              let response: jasmine.SpyObj<IncomingResponseMessage>;
+              let response: Mocked<IncomingResponseMessage>;
 
               beforeEach(() => {
                 response = makeMockIncomingResponse(statusCode, statusCode === 100 ? "" : "totag");
@@ -319,7 +318,7 @@ describe("Core Transactions", () => {
 
               it("it MUST pass the response to the transaction user", () => {
                 expect(user.receiveResponse).toHaveBeenCalledTimes(1);
-                expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(response);
+                expect(user.receiveResponse.mock.lastCall?.[0]).toBe(response);
               });
 
               it("it MUST transition to the 'proceeding' state", () => {
@@ -333,7 +332,7 @@ describe("Core Transactions", () => {
               describe("and then upon a 1xx while in 'proceeding' state", () => {
                 _1xxStatusCodesToTest.forEach((_statusCode) => {
                   describe(`a ${_statusCode} for example`, () => {
-                    let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                    let _response: Mocked<IncomingResponseMessage>;
 
                     beforeEach(() => {
                       _response = makeMockIncomingResponse(_statusCode, _statusCode === 100 ? "" : "totag");
@@ -342,7 +341,7 @@ describe("Core Transactions", () => {
 
                     it("it MUST pass the response to the transaction user", () => {
                       expect(user.receiveResponse).toHaveBeenCalledTimes(2);
-                      expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(_response);
+                      expect(user.receiveResponse.mock.lastCall?.[0]).toBe(_response);
                     });
 
                     it("it MUST remain in 'proceeding' state", () => {
@@ -358,7 +357,7 @@ describe("Core Transactions", () => {
               describe("and then upon a 2xx while in 'proceeding' state", () => {
                 _2xxStatusCodesToTest.forEach((_statusCode) => {
                   describe(`a ${_statusCode} for example`, () => {
-                    let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                    let _response: Mocked<IncomingResponseMessage>;
 
                     beforeEach(() => {
                       _response = makeMockIncomingResponse(_statusCode, "totag");
@@ -371,7 +370,7 @@ describe("Core Transactions", () => {
 
                     it("it MUST pass the response to the transaction user", () => {
                       expect(user.receiveResponse).toHaveBeenCalledTimes(2);
-                      expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(_response);
+                      expect(user.receiveResponse.mock.lastCall?.[0]).toBe(_response);
                     });
 
                     it("it MUST transition to the 'accepted' state", () => {
@@ -391,7 +390,7 @@ describe("Core Transactions", () => {
                   .concat(_6xxStatusCodesToTest)
                   .forEach((_statusCode) => {
                     describe(`a ${_statusCode} for example`, () => {
-                      let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                      let _response: Mocked<IncomingResponseMessage>;
 
                       beforeEach(() => {
                         _response = makeMockIncomingResponse(_statusCode, "");
@@ -402,7 +401,7 @@ describe("Core Transactions", () => {
 
                       it("it MUST pass the response to the transaction user", () => {
                         expect(user.receiveResponse).toHaveBeenCalledTimes(2);
-                        expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(_response);
+                        expect(user.receiveResponse.mock.lastCall?.[0]).toBe(_response);
                       });
 
                       it("it MUST transition to the 'completed' state", () => {
@@ -419,7 +418,7 @@ describe("Core Transactions", () => {
         describe("upon receiving a 2xx response in 'calling' state", () => {
           _2xxStatusCodesToTest.forEach((statusCode) => {
             describe(`a ${statusCode} for example`, () => {
-              let response: jasmine.SpyObj<IncomingResponseMessage>;
+              let response: Mocked<IncomingResponseMessage>;
 
               beforeEach(() => {
                 response = makeMockIncomingResponse(statusCode, "totag");
@@ -432,7 +431,7 @@ describe("Core Transactions", () => {
 
               it("it MUST pass the response to the transaction user", () => {
                 expect(user.receiveResponse).toHaveBeenCalledTimes(1);
-                expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(response);
+                expect(user.receiveResponse.mock.lastCall?.[0]).toBe(response);
               });
 
               it("it MUST transition to the 'accepted' state", () => {
@@ -445,7 +444,7 @@ describe("Core Transactions", () => {
               describe("and then upon a 1xx while in 'accepted' state", () => {
                 _1xxStatusCodesToTest.forEach((_statusCode) => {
                   describe(`a ${_statusCode} for example`, () => {
-                    let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                    let _response: Mocked<IncomingResponseMessage>;
 
                     beforeEach(() => {
                       _response = makeMockIncomingResponse(_statusCode, _statusCode === 100 ? "" : "totag");
@@ -469,7 +468,7 @@ describe("Core Transactions", () => {
               describe("and then upon a 2xx while in 'accepted' state", () => {
                 _2xxStatusCodesToTest.forEach((_statusCode) => {
                   describe(`a ${_statusCode} for example`, () => {
-                    let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                    let _response: Mocked<IncomingResponseMessage>;
 
                     beforeEach(() => {
                       _response = makeMockIncomingResponse(_statusCode, "totag2");
@@ -482,7 +481,7 @@ describe("Core Transactions", () => {
 
                     it("it MUST pass the response to the transaction user", () => {
                       expect(user.receiveResponse).toHaveBeenCalledTimes(2);
-                      expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(_response);
+                      expect(user.receiveResponse.mock.lastCall?.[0]).toBe(_response);
                     });
 
                     it("it MUST remain in 'accepted' state", () => {
@@ -498,7 +497,7 @@ describe("Core Transactions", () => {
               describe("and then upon a 2xx (retransmission) while in 'accepted' state", () => {
                 _2xxStatusCodesToTest.forEach((_statusCode) => {
                   describe(`a ${_statusCode} for example`, () => {
-                    let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                    let _response: Mocked<IncomingResponseMessage>;
 
                     beforeEach(() => {
                       _response = makeMockIncomingResponse(_statusCode, "totag");
@@ -536,7 +535,7 @@ describe("Core Transactions", () => {
                   .concat(_6xxStatusCodesToTest)
                   .forEach((_statusCode) => {
                     describe(`a ${_statusCode} for example`, () => {
-                      let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                      let _response: Mocked<IncomingResponseMessage>;
 
                       beforeEach(() => {
                         _response = makeMockIncomingResponse(_statusCode, "");
@@ -567,7 +566,7 @@ describe("Core Transactions", () => {
             .concat(_6xxStatusCodesToTest)
             .forEach((statusCode) => {
               describe(`a ${statusCode} for example`, () => {
-                let response: jasmine.SpyObj<IncomingResponseMessage>;
+                let response: Mocked<IncomingResponseMessage>;
 
                 beforeEach(() => {
                   response = makeMockIncomingResponse(statusCode, "");
@@ -578,7 +577,7 @@ describe("Core Transactions", () => {
 
                 it("it MUST pass the response to the transaction user", () => {
                   expect(user.receiveResponse).toHaveBeenCalledTimes(1);
-                  expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(response);
+                  expect(user.receiveResponse.mock.lastCall?.[0]).toBe(response);
                 });
 
                 it("it MUST transition to the 'completed' state", () => {
@@ -591,7 +590,7 @@ describe("Core Transactions", () => {
                 describe("and then upon a 1xx while in 'completed' state", () => {
                   _1xxStatusCodesToTest.forEach((_statusCode) => {
                     describe(`a ${_statusCode} for example`, () => {
-                      let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                      let _response: Mocked<IncomingResponseMessage>;
 
                       beforeEach(() => {
                         _response = makeMockIncomingResponse(_statusCode, _statusCode === 100 ? "" : "totag");
@@ -615,7 +614,7 @@ describe("Core Transactions", () => {
                 describe("and then upon a 2xx while in 'completed' state", () => {
                   _2xxStatusCodesToTest.forEach((_statusCode) => {
                     describe(`a ${_statusCode} for example`, () => {
-                      let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                      let _response: Mocked<IncomingResponseMessage>;
 
                       beforeEach(() => {
                         _response = makeMockIncomingResponse(_statusCode, "totag");
@@ -643,7 +642,7 @@ describe("Core Transactions", () => {
                     .concat(_6xxStatusCodesToTest)
                     .forEach((_statusCode) => {
                       describe(`a ${_statusCode} for example`, () => {
-                        let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                        let _response: Mocked<IncomingResponseMessage>;
 
                         beforeEach(() => {
                           _response = makeMockIncomingResponse(_statusCode, "");
@@ -672,9 +671,9 @@ describe("Core Transactions", () => {
 
     // https://tools.ietf.org/html/rfc3261#section-17.1.2
     describe("NonInviteClientTransaction", () => {
-      let request: jasmine.SpyObj<OutgoingRequestMessage>;
-      let transport: jasmine.SpyObj<Transport>;
-      let user: jasmine.SpyObj<Required<ClientTransactionUser>>;
+      let request: Mocked<OutgoingRequestMessage>;
+      let transport: Mocked<Transport>;
+      let user: Mocked<Required<ClientTransactionUser>>;
       let transaction: NonInviteClientTransaction;
 
       const transactionFactory: TransactionFactory = (t: Transport, u: TransactionUser) => {
@@ -698,7 +697,7 @@ describe("Core Transactions", () => {
         transport = makeMockTransport();
         user = makeClientTransactionUser();
         transaction = new NonInviteClientTransaction(request, transport, user);
-        spyOn(transaction, "notifyStateChangeListeners");
+        vi.spyOn(transaction, "notifyStateChangeListeners").mockImplementation(() => undefined);
       });
 
       afterEach(() => {
@@ -714,7 +713,7 @@ describe("Core Transactions", () => {
         describe("upon a 1xx response in 'trying' state", () => {
           _1xxStatusCodesToTest.forEach((statusCode) => {
             describe(`a ${statusCode} for example`, () => {
-              let response: jasmine.SpyObj<IncomingResponseMessage>;
+              let response: Mocked<IncomingResponseMessage>;
 
               beforeEach(() => {
                 response = makeMockIncomingResponse(statusCode, statusCode === 100 ? "" : "totag");
@@ -723,7 +722,7 @@ describe("Core Transactions", () => {
 
               it("it MUST pass the response to the transaction user", () => {
                 expect(user.receiveResponse).toHaveBeenCalledTimes(1);
-                expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(response);
+                expect(user.receiveResponse.mock.lastCall?.[0]).toBe(response);
               });
 
               it("it MUST transition to the 'proceeding' state", () => {
@@ -737,7 +736,7 @@ describe("Core Transactions", () => {
               describe("and then upon a 1xx while in 'proceeding' state", () => {
                 _1xxStatusCodesToTest.forEach((_statusCode) => {
                   describe(`a ${_statusCode} for example`, () => {
-                    let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                    let _response: Mocked<IncomingResponseMessage>;
 
                     beforeEach(() => {
                       _response = makeMockIncomingResponse(_statusCode, _statusCode === 100 ? "" : "totag");
@@ -746,7 +745,7 @@ describe("Core Transactions", () => {
 
                     it("it MUST pass the response to the transaction user", () => {
                       expect(user.receiveResponse).toHaveBeenCalledTimes(2);
-                      expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(_response);
+                      expect(user.receiveResponse.mock.lastCall?.[0]).toBe(_response);
                     });
 
                     it("it MUST remain in 'proceeding' state", () => {
@@ -767,7 +766,7 @@ describe("Core Transactions", () => {
                   .concat(_6xxStatusCodesToTest)
                   .forEach((_statusCode) => {
                     describe(`a ${_statusCode} for example`, () => {
-                      let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                      let _response: Mocked<IncomingResponseMessage>;
 
                       beforeEach(() => {
                         _response = makeMockIncomingResponse(_statusCode, "");
@@ -776,7 +775,7 @@ describe("Core Transactions", () => {
 
                       it("it MUST pass the response to the transaction user", () => {
                         expect(user.receiveResponse).toHaveBeenCalledTimes(2);
-                        expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(_response);
+                        expect(user.receiveResponse.mock.lastCall?.[0]).toBe(_response);
                       });
 
                       it("it MUST transition to the 'completed' state", () => {
@@ -798,7 +797,7 @@ describe("Core Transactions", () => {
             .concat(_6xxStatusCodesToTest)
             .forEach((statusCode) => {
               describe(`a ${statusCode} for example`, () => {
-                let response: jasmine.SpyObj<IncomingResponseMessage>;
+                let response: Mocked<IncomingResponseMessage>;
 
                 beforeEach(() => {
                   response = makeMockIncomingResponse(statusCode, "");
@@ -807,7 +806,7 @@ describe("Core Transactions", () => {
 
                 it("it MUST pass the response to the transaction user", () => {
                   expect(user.receiveResponse).toHaveBeenCalledTimes(1);
-                  expect(user.receiveResponse.calls.mostRecent().args[0]).toBe(response);
+                  expect(user.receiveResponse.mock.lastCall?.[0]).toBe(response);
                 });
 
                 it("it MUST transition to the 'completed' state", () => {
@@ -826,7 +825,7 @@ describe("Core Transactions", () => {
                     .concat(_6xxStatusCodesToTest)
                     .forEach((_statusCode) => {
                       describe(`a ${_statusCode} for example`, () => {
-                        let _response: jasmine.SpyObj<IncomingResponseMessage>;
+                        let _response: Mocked<IncomingResponseMessage>;
 
                         beforeEach(() => {
                           _response = makeMockIncomingResponse(_statusCode, "");
@@ -855,9 +854,9 @@ describe("Core Transactions", () => {
   // https://tools.ietf.org/html/rfc3261#section-17.2
   describe("ServerTransactions", () => {
     const executeServerTransactionTests = (serverTransactionFactory: ServerTransactionFactory): void => {
-      let request: jasmine.SpyObj<IncomingRequestMessage>;
-      let transport: jasmine.SpyObj<Transport>;
-      let user: jasmine.SpyObj<Required<ServerTransactionUser>>;
+      let request: Mocked<IncomingRequestMessage>;
+      let transport: Mocked<Transport>;
+      let user: Mocked<Required<ServerTransactionUser>>;
       let transaction: ServerTransaction;
 
       describe("is a ServerTransaction, so after construction it...", () => {
@@ -873,20 +872,20 @@ describe("Core Transactions", () => {
         });
 
         it("has its incoming request", () => {
-          expect(transaction.request).toEqual(request);
+          expect(transaction.request).toStrictEqual(request);
         });
 
         it("has its incoming request with branch parameter equal to its transaction id", () => {
-          expect(transaction.request.viaBranch).toEqual(transaction.id);
+          expect(transaction.request.viaBranch).toStrictEqual(transaction.id);
         });
       });
     };
 
     // https://tools.ietf.org/html/rfc3261#section-17.2.1
     describe("InviteServerTransaction", () => {
-      let request: jasmine.SpyObj<IncomingRequestMessage>;
-      let transport: jasmine.SpyObj<Transport>;
-      let user: jasmine.SpyObj<Required<ServerTransactionUser>>;
+      let request: Mocked<IncomingRequestMessage>;
+      let transport: Mocked<Transport>;
+      let user: Mocked<Required<ServerTransactionUser>>;
       let transaction: InviteServerTransaction;
 
       const transactionFactory: TransactionFactory = (t: Transport, u: TransactionUser) => {
@@ -910,7 +909,7 @@ describe("Core Transactions", () => {
         transport = makeMockTransport();
         user = makeClientTransactionUser();
         transaction = new InviteServerTransaction(request, transport, user);
-        spyOn(transaction, "notifyStateChangeListeners");
+        vi.spyOn(transaction, "notifyStateChangeListeners").mockImplementation(() => undefined);
       });
 
       afterEach(() => {
@@ -955,11 +954,11 @@ describe("Core Transactions", () => {
               });
 
               describe("if a transport error occurs in 'proceeding' state", () => {
-                beforeEach((done) => {
-                  transport.send.and.returnValue(Promise.reject());
+                beforeEach(async () => {
+                  transport.send.mockReturnValue(Promise.reject());
                   transaction.receiveRequest(request);
                   // the call to onTransportError is async, so give it some time
-                  setTimeout(() => done(), 10);
+                  await new Promise((resolve) => setTimeout(resolve, 10));
                 });
 
                 it("has notified transaction user of transport failure", () => {
@@ -1083,11 +1082,11 @@ describe("Core Transactions", () => {
                 });
 
                 describe("if a transport error occurs in 'proceeding' state", () => {
-                  beforeEach((done) => {
-                    transport.send.and.returnValue(Promise.reject());
+                  beforeEach(async () => {
+                    transport.send.mockReturnValue(Promise.reject());
                     transaction.receiveRequest(request);
                     // the call to onTransportError is async, so give it some time
-                    setTimeout(() => done(), 10);
+                    await new Promise((resolve) => setTimeout(resolve, 10));
                   });
 
                   it("has notified transaction user of transport failure", () => {
@@ -1114,7 +1113,7 @@ describe("Core Transactions", () => {
 
                 // https://tools.ietf.org/html/rfc3261#section-17.2.1
                 describe("then receives an ACK from transport in 'completed' state", () => {
-                  let ack: jasmine.SpyObj<IncomingRequestMessage>;
+                  let ack: Mocked<IncomingRequestMessage>;
 
                   beforeEach(() => {
                     ack = makeMockIncomingRequest("ACK");
@@ -1139,9 +1138,9 @@ describe("Core Transactions", () => {
 
     // https://tools.ietf.org/html/rfc3261#section-17.2.2
     describe("NonInviteServerTransaction", () => {
-      let request: jasmine.SpyObj<IncomingRequestMessage>;
-      let transport: jasmine.SpyObj<Transport>;
-      let user: jasmine.SpyObj<Required<ServerTransactionUser>>;
+      let request: Mocked<IncomingRequestMessage>;
+      let transport: Mocked<Transport>;
+      let user: Mocked<Required<ServerTransactionUser>>;
       let transaction: NonInviteServerTransaction;
 
       const transactionFactory: TransactionFactory = (t: Transport, u: TransactionUser) => {
@@ -1165,7 +1164,7 @@ describe("Core Transactions", () => {
         transport = makeMockTransport();
         user = makeClientTransactionUser();
         transaction = new NonInviteServerTransaction(request, transport, user);
-        spyOn(transaction, "notifyStateChangeListeners");
+        vi.spyOn(transaction, "notifyStateChangeListeners").mockImplementation(() => undefined);
       });
 
       afterEach(() => {
@@ -1197,11 +1196,11 @@ describe("Core Transactions", () => {
         });
 
         describe("if a transport error occurs in 'trying' state", () => {
-          beforeEach((done) => {
-            transport.send.and.returnValue(Promise.reject());
+          beforeEach(async () => {
+            transport.send.mockReturnValue(Promise.reject());
             transaction.receiveResponse(100, "response");
             // the call to onTransportError is async, so give it some time
-            setTimeout(() => done(), 10);
+            await new Promise((resolve) => setTimeout(resolve, 10));
           });
 
           it("has notified transaction user of transport failure", () => {
@@ -1245,11 +1244,11 @@ describe("Core Transactions", () => {
           });
 
           describe("if a transport error occurs in 'proceeding' state", () => {
-            beforeEach((done) => {
-              transport.send.and.returnValue(Promise.reject());
+            beforeEach(async () => {
+              transport.send.mockReturnValue(Promise.reject());
               transaction.receiveResponse(200, "response");
               // the call to onTransportError is async, so give it some time
-              setTimeout(() => done(), 10);
+              await new Promise((resolve) => setTimeout(resolve, 10));
             });
 
             it("has notified transaction user of transport failure", () => {
@@ -1293,11 +1292,11 @@ describe("Core Transactions", () => {
                   });
 
                   describe("if a transport error occurs in 'completed' state", () => {
-                    beforeEach((done) => {
-                      transport.send.and.returnValue(Promise.reject());
+                    beforeEach(async () => {
+                      transport.send.mockReturnValue(Promise.reject());
                       transaction.receiveRequest(request);
                       // the call to onTransportError is async, so give it some time
-                      setTimeout(() => done(), 10);
+                      await new Promise((resolve) => setTimeout(resolve, 10));
                     });
 
                     it("has notified transaction user of transport failure", () => {
