@@ -153,7 +153,7 @@ export class SwitchFake {
   }
 
   /** Responds to a request of the phone and returns the response. */
-  public respond(request: string, status: string, sdp = "", toTag = ""): string {
+  public respond(request: string, status: string, sdp = "", toTag = "", headers: Array<string> = []): string {
     const to = header(request, "To");
     return this.deliver(
       `SIP/2.0 ${status}`,
@@ -161,7 +161,8 @@ export class SwitchFake {
         ...["Via", "From", "Call-ID", "CSeq"].map((name) => `${name}: ${header(request, name)}`),
         `To: ${to}${tag(to) || !toTag ? "" : `;tag=${toTag}`}`,
         `Contact: <${this.uri}>`,
-        ...(sdp ? ["Content-Type: application/sdp"] : [])
+        ...(sdp ? ["Content-Type: application/sdp"] : []),
+        ...headers
       ],
       sdp
     );

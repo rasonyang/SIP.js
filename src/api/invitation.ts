@@ -54,8 +54,11 @@ export class Invitation extends Session {
   private isCanceled = false;
   /** Are reliable provisional responses required or supported. */
   private rel100: "none" | "required" | "supported" = "none";
-  /** The current RSeq header value. */
-  private rseq = Math.floor(Math.random() * 10000);
+  /**
+   * The current RSeq header value. The first one MUST be at least 1.
+   * https://tools.ietf.org/html/rfc3262#section-3
+   */
+  private rseq = 1 + Math.floor(Math.random() * 9999);
   /** INVITE will be rejected if final response not sent in a certain period time. */
   private userNoAnswerTimer: number | undefined = undefined;
   /** True if waiting for a PRACK before sending a 200 Ok. */
@@ -687,17 +690,6 @@ export class Invitation extends Session {
         this.setupEarlyDialogDelegate(progressResponse.session);
         return progressResponse;
       });
-  }
-
-  /**
-   * A version of `progress` which resolves when the reliable provisional response is sent.
-   * @param options - Options bucket.
-   */
-  private sendProgressReliable(options: InvitationProgressOptions = {}): Promise<OutgoingResponseWithSession> {
-    options.extraHeaders = (options.extraHeaders || []).slice();
-    options.extraHeaders.push("Require: 100rel");
-    options.extraHeaders.push("RSeq: " + Math.floor(Math.random() * 10000));
-    return this.sendProgressWithSDP(options);
   }
 
   /**
