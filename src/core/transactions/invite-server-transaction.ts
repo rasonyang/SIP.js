@@ -74,11 +74,6 @@ export class InviteServerTransaction extends ServerTransaction {
     super.dispose();
   }
 
-  /** Transaction kind. Deprecated. */
-  get kind(): string {
-    return "ist";
-  }
-
   /**
    * Receive requests from transport matching this transaction.
    * @param request - Request matching this transaction.

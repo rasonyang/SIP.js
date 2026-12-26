@@ -171,48 +171,6 @@ export class UserAgent {
       });
     }
 
-    // guard deprecated transport options (remove this in version 16.x)
-    if (this.options.transportOptions) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const optionsDeprecated: any = this.options.transportOptions;
-      const maxReconnectionAttemptsDeprecated: number | undefined = optionsDeprecated.maxReconnectionAttempts;
-      const reconnectionTimeoutDeprecated: number | undefined = optionsDeprecated.reconnectionTimeout;
-      if (maxReconnectionAttemptsDeprecated !== undefined) {
-        const deprecatedMessage =
-          `The transport option "maxReconnectionAttempts" as has apparently been specified and has been deprecated. ` +
-          "It will no longer be available starting with SIP.js release 0.16.0. Please update accordingly.";
-        this.logger.warn(deprecatedMessage);
-      }
-      if (reconnectionTimeoutDeprecated !== undefined) {
-        const deprecatedMessage =
-          `The transport option "reconnectionTimeout" as has apparently been specified and has been deprecated. ` +
-          "It will no longer be available starting with SIP.js release 0.16.0. Please update accordingly.";
-        this.logger.warn(deprecatedMessage);
-      }
-
-      // hack
-      if (options.reconnectionDelay === undefined && reconnectionTimeoutDeprecated !== undefined) {
-        this.options.reconnectionDelay = reconnectionTimeoutDeprecated;
-      }
-      if (options.reconnectionAttempts === undefined && maxReconnectionAttemptsDeprecated !== undefined) {
-        this.options.reconnectionAttempts = maxReconnectionAttemptsDeprecated;
-      }
-    }
-
-    // guard deprecated user agent options (remove this in version 16.x)
-    if (options.reconnectionDelay !== undefined) {
-      const deprecatedMessage =
-        `The user agent option "reconnectionDelay" as has apparently been specified and has been deprecated. ` +
-        "It will no longer be available starting with SIP.js release 0.16.0. Please update accordingly.";
-      this.logger.warn(deprecatedMessage);
-    }
-    if (options.reconnectionAttempts !== undefined) {
-      const deprecatedMessage =
-        `The user agent option "reconnectionAttempts" as has apparently been specified and has been deprecated. ` +
-        "It will no longer be available starting with SIP.js release 0.16.0. Please update accordingly.";
-      this.logger.warn(deprecatedMessage);
-    }
-
     // Initialize Transport
     this._transport = new this.options.transportConstructor(
       this.getLogger("sip.Transport"),
@@ -280,8 +238,6 @@ export class UserAgent {
       noAnswerTimeout: 60,
       preloadedRouteSet: [],
       remoteControlEvents: defaultRemoteControlEvents.slice(),
-      reconnectionAttempts: 0,
-      reconnectionDelay: 4,
       sendInitialProvisionalResponse: true,
       sessionDescriptionHandlerFactory: defaultSessionDescriptionHandlerFactory(),
       sessionDescriptionHandlerFactoryOptions: {},
@@ -591,36 +547,6 @@ export class UserAgent {
   }
 
   /**
-   * Attempt reconnection up to `maxReconnectionAttempts` times.
-   * @param reconnectionAttempt - Current attempt number.
-   */
-  private attemptReconnection(reconnectionAttempt = 1): void {
-    const reconnectionAttempts = this.options.reconnectionAttempts;
-    const reconnectionDelay = this.options.reconnectionDelay;
-
-    if (reconnectionAttempt > reconnectionAttempts) {
-      this.logger.log(`Maximum reconnection attempts reached`);
-      return;
-    }
-
-    this.logger.log(`Reconnection attempt ${reconnectionAttempt} of ${reconnectionAttempts} - trying`);
-    setTimeout(
-      () => {
-        this.reconnect()
-          .then(() => {
-            this.logger.log(`Reconnection attempt ${reconnectionAttempt} of ${reconnectionAttempts} - succeeded`);
-          })
-          .catch((error: Error) => {
-            this.logger.error(error.message);
-            this.logger.log(`Reconnection attempt ${reconnectionAttempt} of ${reconnectionAttempts} - failed`);
-            this.attemptReconnection(++reconnectionAttempt);
-          });
-      },
-      reconnectionAttempt === 1 ? 0 : reconnectionDelay * 1000
-    );
-  }
-
-  /**
    * Initialize contact.
    */
   private initContact(): Contact {
@@ -916,10 +842,6 @@ export class UserAgent {
     }
     if (this.delegate && this.delegate.onDisconnect) {
       this.delegate.onDisconnect(error);
-    }
-    // Only attempt to reconnect if network/server dropped the connection.
-    if (error && this.options.reconnectionAttempts > 0) {
-      this.attemptReconnection();
     }
   }
 

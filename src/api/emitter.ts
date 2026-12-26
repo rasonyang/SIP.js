@@ -16,24 +16,6 @@ export interface Emitter<T> {
    * @param listener - Callback function.
    */
   removeListener(listener: (data: T) => void): void;
-  /**
-   * Registers a listener.
-   * @param listener - Callback function.
-   * @deprecated Use addListener.
-   */
-  on(listener: (data: T) => void): void;
-  /**
-   * Unregisters a listener.
-   * @param listener - Callback function.
-   * @deprecated Use removeListener.
-   */
-  off(listener: (data: T) => void): void;
-  /**
-   * Registers a listener then unregisters the listener after one event emission.
-   * @param listener - Callback function.
-   * @deprecated Use addListener.
-   */
-  once(listener: (data: T) => void): void;
 }
 
 /**
@@ -79,32 +61,5 @@ export class EmitterImpl<T> implements Emitter<T> {
    */
   public removeListener(listener: (data: T) => void): void {
     this.listeners = this.listeners.filter((l) => l !== listener);
-  }
-
-  /**
-   * Registers a listener.
-   * @param listener - Callback function.
-   * @deprecated Use addListener.
-   */
-  public on(listener: (data: T) => void): void {
-    return this.addListener(listener);
-  }
-
-  /**
-   * Unregisters a listener.
-   * @param listener - Callback function.
-   * @deprecated Use removeListener.
-   */
-  public off(listener: (data: T) => void): void {
-    return this.removeListener(listener);
-  }
-
-  /**
-   * Registers a listener then unregisters the listener after one event emission.
-   * @param listener - Callback function.
-   * @deprecated Use addListener.
-   */
-  public once(listener: (data: T) => void): void {
-    return this.addListener(listener, { once: true });
   }
 }

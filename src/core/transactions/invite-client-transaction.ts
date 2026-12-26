@@ -79,11 +79,6 @@ export class InviteClientTransaction extends ClientTransaction {
     super.dispose();
   }
 
-  /** Transaction kind. Deprecated. */
-  get kind(): string {
-    return "ict";
-  }
-
   /**
    * ACK a 2xx final response.
    *

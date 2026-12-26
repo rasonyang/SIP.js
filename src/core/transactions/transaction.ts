@@ -54,11 +54,6 @@ export abstract class Transaction {
     return this._id;
   }
 
-  /** Transaction kind. Deprecated. */
-  get kind(): string {
-    throw new Error("Invalid kind.");
-  }
-
   /** Transaction state. */
   get state(): TransactionState {
     return this._state;

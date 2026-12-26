@@ -40,11 +40,6 @@ export class NonInviteServerTransaction extends ServerTransaction {
     super.dispose();
   }
 
-  /** Transaction kind. Deprecated. */
-  get kind(): string {
-    return "nist";
-  }
-
   /**
    * Receive requests from transport matching this transaction.
    * @param request - Request matching this transaction.

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Publisher } from "../../../lib/api/index.js";
 import { connectUserFake, makeUserFake, UserFake } from "../../support/user-fake.js";
 import { soon } from "../../support/core/utils.js";
 
@@ -35,6 +36,52 @@ describe("API Publication", () => {
     it("has a configuration", () => {
       const configuration = alice.userAgent.configuration;
       expect(configuration).toBeDefined();
+    });
+  });
+
+  // A refresh has no content, but the PUBLISH which recovers from its failure needs the last one.
+  describe.each([
+    { failure: "SIP/2.0 412 Conditional Request Failed", expires: "Expires: 3600" },
+    { failure: "SIP/2.0 423 Interval Too Brief\r\nMin-Expires: 9000", expires: "Expires: 9000" }
+  ])("Alice publishes twice, and the refresh gets a $failure", ({ failure, expires }) => {
+    let publisher: Publisher;
+
+    /** Answers the last PUBLISH, as no user agent accepts one. */
+    async function respond(statusLine: string, ...headers: Array<string>): Promise<void> {
+      const copied = lastPublish()
+        .split("\r\n")
+        .filter((line) => /^(Via|From|To|Call-ID|CSeq):/.test(line));
+      alice.transport.receive([statusLine, ...copied, ...headers, "Content-Length: 0", "", ""].join("\r\n"));
+      await soon();
+    }
+
+    function lastPublish(): string {
+      return alice.transportSendSpy.mock.lastCall?.[0];
+    }
+
+    beforeEach(async () => {
+      alice.transportSendSpy.mockImplementation(() => Promise.resolve()); // so that Bob does not answer
+      publisher = new Publisher(alice.userAgent, bob.uri, "presence", { unpublishOnClose: false });
+      await publisher.publish("one");
+      await respond("SIP/2.0 200 OK", "SIP-ETag: first", "Expires: 3600");
+      await publisher.publish("two");
+      await respond("SIP/2.0 200 OK", "SIP-ETag: second", "Expires: 3600");
+      await soon(3600 * 900);
+    });
+
+    afterEach(() => publisher.dispose());
+
+    it("her ua should send a refresh without content", () => {
+      expect(alice.transportSendSpy).toHaveBeenCalledTimes(3);
+      expect(lastPublish()).toContain("\r\nSIP-If-Match: second\r\n");
+      expect(lastPublish()).toMatch(/\r\n\r\n$/);
+    });
+
+    it("her ua should send the last content again", async () => {
+      await respond(failure);
+      expect(alice.transportSendSpy).toHaveBeenCalledTimes(4);
+      expect(lastPublish()).toContain(`\r\n${expires}\r\n`);
+      expect(lastPublish()).toMatch(/\r\n\r\ntwo$/);
     });
   });
 });

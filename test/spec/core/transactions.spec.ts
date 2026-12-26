@@ -163,20 +163,6 @@ describe("Core Transactions", () => {
         transaction.dispose();
       });
 
-      it("has the correct 'kind' [DEPRECATED]", () => {
-        if (transaction instanceof InviteClientTransaction) {
-          expect(transaction.kind).toStrictEqual("ict");
-        } else if (transaction instanceof NonInviteClientTransaction) {
-          expect(transaction.kind).toStrictEqual("nict");
-        } else if (transaction instanceof InviteServerTransaction) {
-          expect(transaction.kind).toStrictEqual("ist");
-        } else if (transaction instanceof NonInviteServerTransaction) {
-          expect(transaction.kind).toStrictEqual("nist");
-        } else {
-          expect(transaction.kind).toStrictEqual("a valid transaction kind");
-        }
-      });
-
       it("has its transport", () => {
         expect(transaction.transport).toStrictEqual(transport);
       });

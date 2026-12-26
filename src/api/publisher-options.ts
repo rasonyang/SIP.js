@@ -6,8 +6,6 @@ import { URI } from "../grammar/uri.js";
  */
 export interface PublisherOptions {
   /** @deprecated TODO: provide alternative. */
-  body?: string;
-  /** @deprecated TODO: provide alternative. */
   contentType?: string;
   /**
    * Expire value for the published event.

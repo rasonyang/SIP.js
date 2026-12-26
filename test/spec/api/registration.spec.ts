@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Registerer,
+  RegistererOptions,
   RegistererRegisterOptions,
   RegistererState,
   RegistererUnregisterOptions
@@ -901,6 +902,27 @@ describe("API Registration", () => {
       it("her registerer retry after should be `undefined'", () => {
         expect(registerer.retryAfter).toStrictEqual(undefined);
       });
+    });
+  });
+
+  describe("Alice constructs a new Registerer and calls register()", () => {
+    async function contactSent(options: RegistererOptions): Promise<string | undefined> {
+      registerer = new Registerer(alice.userAgent, options);
+      registerer.register();
+      await alice.transport.waitReceived();
+      return /^Contact: (.*)$/m.exec(alice.transportSendSpy.mock.lastCall?.[0])?.[1];
+    }
+
+    it("without a regId the contact should have no reg-id and no instance", async () => {
+      const contact = await contactSent({});
+      expect(contact).toContain("expires=600");
+      expect(contact).not.toContain("reg-id");
+      expect(contact).not.toContain("+sip.instance");
+    });
+
+    it("with a regId the contact should have it and the instance of her ua", async () => {
+      const contact = await contactSent({ regId: 2 });
+      expect(contact).toContain(`;reg-id=2;+sip.instance="<urn:uuid:${alice.userAgent.instanceId}>";`);
     });
   });
 });

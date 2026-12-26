@@ -107,8 +107,10 @@ export interface UserAgentCoreConfiguration {
   viaHost: string;
 
   /**
-   * DEPRECATED
-   * Authentication factory function.
+   * Digest authentication factory.
+   * @remarks
+   * Called once for each outgoing request which is challenged.
+   * If it returns `undefined`, the request is not authenticated.
    */
   authenticationFactory(): DigestAuthentication | undefined;
 
@@ -130,8 +132,9 @@ export interface UserAgentCoreConfiguration {
   authorizationJwtFactory?(): string;
 
   /**
-   * DEPRECATED: This is a hack to get around `Transport`
-   * requiring the `UA` to start for construction.
+   * Transport accessor.
+   * @remarks
+   * Called each time the core needs the transport, which is an error while it returns `undefined`.
    */
   transportAccessor(): Transport | undefined;
 }

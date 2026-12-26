@@ -59,7 +59,7 @@ export function makeEmitterSpy<T>(emitter: Emitter<T>, logger: Logger): EmitterS
     }
   });
 
-  emitter.on(emit.listener);
+  emitter.addListener(emit.listener);
 
   return spy;
 }

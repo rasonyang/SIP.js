@@ -15,13 +15,6 @@ export interface RegistererOptions {
   extraHeaders?: Array<string>;
 
   /**
-   * UUID to provide with "+sip.instance" Contact parameter.
-   * @defaultValue A randomly generated uuid
-   * @deprecated Use UserAgentOptions.instanceId
-   */
-  instanceId?: string;
-
-  /**
    * If true, constructor logs the registerer configuration.
    * @defaultValue `true`
    */
@@ -37,8 +30,9 @@ export interface RegistererOptions {
   };
 
   /**
-   * Value to provide with "reg-id" Contact parameter.
-   * @defaultValue 1
+   * Value to provide with "reg-id" Contact parameter. The "+sip.instance" parameter is sent along with it
+   * and has the `instanceId` of the user agent. With 0 neither of the two is sent.
+   * @defaultValue 0
    */
   regId?: number;
 

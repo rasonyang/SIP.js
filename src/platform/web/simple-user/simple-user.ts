@@ -98,38 +98,6 @@ export class SimpleUser {
   }
 
   /**
-   * The local audio track, if available.
-   * @deprecated Use localMediaStream and get track from the stream.
-   */
-  get localAudioTrack(): MediaStreamTrack | undefined {
-    return this.session && this.sessionManager.getLocalAudioTrack(this.session);
-  }
-
-  /**
-   * The local video track, if available.
-   * @deprecated Use localMediaStream and get track from the stream.
-   */
-  get localVideoTrack(): MediaStreamTrack | undefined {
-    return this.session && this.sessionManager.getLocalVideoTrack(this.session);
-  }
-
-  /**
-   * The remote audio track, if available.
-   * @deprecated Use remoteMediaStream and get track from the stream.
-   */
-  get remoteAudioTrack(): MediaStreamTrack | undefined {
-    return this.session && this.sessionManager.getRemoteAudioTrack(this.session);
-  }
-
-  /**
-   * The remote video track, if available.
-   * @deprecated Use remoteMediaStream and get track from the stream.
-   */
-  get remoteVideoTrack(): MediaStreamTrack | undefined {
-    return this.session && this.sessionManager.getRemoteVideoTrack(this.session);
-  }
-
-  /**
    * Connect.
    * @remarks
    * Start the UserAgent's WebSocket Transport.

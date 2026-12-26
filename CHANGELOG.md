@@ -2,6 +2,40 @@
 
 This fork is maintained on its own and has versions of its own, starting with `0.22.0`. It is released on GitHub only, see [RELEASE.md](RELEASE.md).
 
+## 0.23.0
+
+What was deprecated is removed. An application which uses none of it sends the same messages as before.
+
+### Removed
+
+**TypeScript reports a removed option only where it is written in an object literal**, not in a variable which is passed on, and never within `transportOptions`, which has no type. An option which is still given is ignored without a word, and this is what you notice:
+
+- `wsServers` without `server`: the user agent is not created, the constructor throws "Invalid WebSocket Server URL".
+- `reconnectionAttempts` of the user agent, or `maxReconnectionAttempts` of the transport: **it no longer reconnects**.
+- `instanceId` of the registerer: the REGISTER has no `reg-id` and no `+sip.instance`.
+
+With a replacement:
+
+| Removed | Use |
+|---|---|
+| `Emitter.on()`, `off()`, `once()` | `addListener()`, `removeListener()`, `addListener(listener, { once: true })` |
+| `SessionManager.getLocalAudioTrack()`, `getLocalVideoTrack()` | `getLocalMediaStream(session)?.getAudioTracks()[0]`, `getLocalMediaStream(session)?.getVideoTracks()[0]` |
+| `SessionManager.getRemoteAudioTrack()`, `getRemoteVideoTrack()` | `getRemoteMediaStream(session)?.getAudioTracks()[0]`, `getRemoteMediaStream(session)?.getVideoTracks()[0]` |
+| `SimpleUser.localAudioTrack`, `localVideoTrack` | `localMediaStream?.getAudioTracks()[0]`, `localMediaStream?.getVideoTracks()[0]` |
+| `SimpleUser.remoteAudioTrack`, `remoteVideoTrack` | `remoteMediaStream?.getAudioTracks()[0]`, `remoteMediaStream?.getVideoTracks()[0]` |
+| `RegistererOptions.instanceId` | `UserAgentOptions.instanceId` together with `RegistererOptions.regId`. `instanceId` alone set `regId` to 1 |
+| `UserAgentOptions.reconnectionAttempts`, `reconnectionDelay` | `onDisconnect(error)` of the delegate and `userAgent.reconnect()`, see the example in [docs/api.md](https://github.com/rasonyang/SIP.js/blob/v0.23.0/docs/api.md). The options of the same name of `SessionManager` and `SimpleUser` stay |
+| `PublisherOptions.body` | `publish(content)`. The option had no effect |
+| The transport options `wsServers`, `maxReconnectionAttempts`, `reconnectionTimeout` | `server`, and as for `reconnectionAttempts`, `reconnectionDelay` |
+
+Without a replacement:
+
+| Removed | Why |
+|---|---|
+| `DTMF` in `sip.js/lib/api/dtmf.js` | Nothing used it. `onCallDTMFReceived` stays |
+| `Subscriber._refresh()` | It was internal. `subscribe()` does the same |
+| `kind` of the transactions in `sip.js/lib/core` | `instanceof` tells the same |
+
 ## 0.22.0
 
 The differences from `0.21.2` of [onsip/SIP.js](https://github.com/onsip/SIP.js).

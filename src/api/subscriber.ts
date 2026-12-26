@@ -267,18 +267,6 @@ export class Subscriber extends Subscription {
     return Promise.resolve();
   }
 
-  /**
-   * Sends a re-SUBSCRIBE request if the subscription is "active".
-   * @deprecated Use `subscribe` instead.
-   * @internal
-   */
-  public _refresh(): Promise<void> {
-    if (this.subscriberRequest.state === SubscriptionDialogState.Active) {
-      return this.subscribe();
-    }
-    return Promise.resolve();
-  }
-
   /** @internal */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   protected onAccepted(response: IncomingResponse): void {

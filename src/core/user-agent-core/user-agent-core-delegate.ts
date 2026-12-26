@@ -23,7 +23,7 @@ export interface UserAgentCoreDelegate {
   onMessage?(request: IncomingMessageRequest): void;
 
   /**
-   * DEPRECATED. Receive NOTIFY request.
+   * Receive NOTIFY request which is outside of any dialog.
    * @param message - Incoming NOTIFY request.
    */
   onNotify?(request: IncomingNotifyRequest): void;
