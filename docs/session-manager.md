@@ -8,10 +8,6 @@ While not intended for all use cases, `SessionManager` is intended to be suitabl
 
 If requirements are more advanced, working directly with the [API](./api.md) which `SessionManager` is built on top of provides more flexiblity.
 
-## Reference Documentation
-
-* [SessionManager Class Reference](./session-manager/sip.js.md)
-
 ## Getting Started
 
 The interface provdied by `SessionManager` supports multiple concurrent calls, but otherwise generally mirrors the interface provided by `SimpleUser`.

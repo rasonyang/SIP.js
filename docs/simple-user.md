@@ -10,10 +10,6 @@ If requirements are more advanced, working directly with the [SessionManager](./
 
 If requirements are still more advanced, working directly with the [API](./api.md) which `SessionManager` is built on top of provides more flexiblity.
 
-## Reference Documentation
-
-* [SimpleUser Class Reference](./simple-user/sip.js.md)
-
 ## Getting Started
 
 Create an HTML file and write a script to construct a `SimpleUser` instance.

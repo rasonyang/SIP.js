@@ -4,15 +4,9 @@
 
 The `SessionDescriptionHandler` class provides an implementation of which adhears to the `SessionDescriptionHandler` interface required by the [API](./api.md). The class is intended to be suitable for extending to provide custom behaviour if needed. It supports up to one audio track and/or one video track per session.
 
-## Reference Documentation
-
-- [SessionDescriptionHandler Class Reference](./session-description-handler/sip.js.md)
-
 ## How do I get the session description handler for an `Invitation` or an `Inviter`?
 
-`Session` has a `sessionDescriptionHandler` property. `Invitation` and `Inviter` extend `Session`, so...
-
-See [`Session.sessionDescriptionHandler` docs](./api/sip.js.session.sessiondescriptionhandler.md) for more info.
+`Session` has a `sessionDescriptionHandler` property. `Invitation` and `Inviter` extend `Session`, so they have it as well.
 
 ## When is a `Session`'s session description handler available?
 
@@ -123,8 +117,6 @@ const myUserAgent = new UserAgent({
 
 The session description handler is available once the `Session` state transitions to `SessionState.Established`, however there are cases where tracks are added or removed if the media changes - for example, on upgrade from audio only to a video session. Not also that when the `SessionDescriptionHandler` is constructed the media stream initially has no tracks, so the presence of tracks should not be assumed.
 
-See [`SessionDescriptionHandler.remoteMediaStream` docs](./session-description-handler/sip.js.sessiondescriptionhandler.remotemediastream.md) for more info.
-
 ```ts
 import { Web } from "sip.js";
 
@@ -176,13 +168,9 @@ session
   });
 ```
 
-See [docs](./session-description-handler/sip.js.sessiondescriptionhandleroptions.md) for more info.
-
 ## How do I get a handle on the session description handler when it is created?
 
 If you must have access as soon as it is created and before it is utilized, use the session delegate.
-
-See [`SessionDelegate.onSessionDescriptionHandler()` docs](./api/sip.js.sessiondelegate.onsessiondescriptionhandler.md) for more info.
 
 ```ts
 import { SessionDescriptionHandler } from "sip.js";
@@ -200,13 +188,9 @@ function handleSessionDescriptionHandlerCreated(session: Session): void {
 
 `SessionDescriptionHandler` has a `peerConnection` property.
 
-See [docs](./session-description-handler/sip.js.sessiondescriptionhandler.md) for more info.
-
 ## How do I get a handle on the peer connection events?
 
 `SessionDescriptionHandler` has a `peerConnectionDelegate` property.
-
-See [docs](./session-description-handler/sip.js.sessiondescriptionhandler.md) for more info.
 
 ## How do I use more than one audio and one video track?
 

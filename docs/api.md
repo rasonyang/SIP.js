@@ -9,10 +9,6 @@ The API is implemented on top of the [Core Library](./core.md) which provides lo
 A working knowledge of the SIP protocol is a prerequisite for working with this API. The SIP protocol is an internet standard the details of which are well beyond the scope of the documentation herein. However there are many resources available. See: https://tools.ietf.org/html/rfc3261 for the primary specification.
 
 
-## Reference Documentation
-
-* [API Reference](./api/sip.js.md)
-
 ## Getting Started
 
 - Create a user agent

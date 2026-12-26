@@ -6,7 +6,3 @@ The `Transport` class provides an implementation of SIP over WebSocket which adh
 interface required by the [API](./api.md).
 
 The associated `TransportOptions` interface are used to configure the transport for use with the `UserAgentConfiguration`.
-
-## Reference Documentation
-
-* [Transport Class Reference](./transport/sip.js.md)
