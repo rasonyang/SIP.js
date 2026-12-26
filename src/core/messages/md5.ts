@@ -390,7 +390,7 @@ export class Md5 {
       }
   }
 
-  public end(raw: boolean = false) {
+  public end(raw: boolean = false): string | Int32Array | undefined {
       const bufLen = this._bufferLength;
       const buf8 = this._buffer8;
       const buf32 = this._buffer32;

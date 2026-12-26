@@ -61,7 +61,7 @@ export * from "./types.js";
 export { parseCallInfoHeader, extractCallInfoHeaders, getAutoAnswerDelay, hasAutoAnswer } from "./call-info-parser.js";
 
 // Export auto-answer utilities
-export { AutoAnswerHandle, handleAutoAnswer, shouldAutoAnswer } from "./auto-answer.js";
+export { type AutoAnswerHandle, handleAutoAnswer, shouldAutoAnswer } from "./auto-answer.js";
 
 // Export NOTIFY parsing utilities
 export {

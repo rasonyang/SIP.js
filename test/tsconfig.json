@@ -1,7 +1,6 @@
 {
   "extends": "../tsconfig-base.json",
   "compilerOptions": {
-    "skipLibCheck": true, // TypeScript 4.8 fails on the types of Vitest. To be removed with TypeScript 6 (#25)
     "noEmit": true // Vitest reads the .ts files, this only checks their types
   },
   "include": [
