@@ -44,4 +44,23 @@ const bundle = (file, minify) => ({
   outputOptions: { entryFileNames: file, charset: "ascii" }
 });
 
-export default defineConfig([lib, bundle("sip.js", false), bundle("sip.min.js", true)]);
+// A page loads a demo with a classic script, so each is one file.
+const demo = (name) => ({
+  ...common,
+  name: "demo",
+  tsconfig: "demo/tsconfig.json",
+  entry: { [name]: `demo/${name}.ts` },
+  format: "iife",
+  outDir: "demo/dist",
+  clean: false, // the demos are built side by side
+  dts: false,
+  sourcemap: "inline",
+  outputOptions: { entryFileNames: "[name].js" }
+});
+
+export default defineConfig([
+  lib,
+  bundle("sip.js", false),
+  bundle("sip.min.js", true),
+  ...["demo-1", "demo-2", "demo-3", "demo-broadsoft"].map(demo)
+]);

@@ -37,7 +37,7 @@ The bundled versions of SIP.js will be available in the `dist/` subdirectory in 
 
 ## Development 
 
-Run `npm run build-lib` to regenerate the `lib` folder.
+Run `npm run build-lib` to regenerate the `lib` folder. It does not check the types, `npm run build` does.
 
 ## Tests
 
