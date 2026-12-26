@@ -16,7 +16,6 @@ export interface OutgoingRequestMessageOptions {
   fromDisplayName?: string;
   fromTag?: string;
   forceRport?: boolean;
-  hackViaTcp?: boolean;
   optionTags?: Array<string>;
   routeSet?: Array<string>;
   userAgentString?: string;
@@ -135,7 +134,6 @@ export class OutgoingRequestMessage {
       fromDisplayName: "",
       fromTag: "",
       forceRport: false,
-      hackViaTcp: false,
       optionTags: ["outbound"],
       routeSet: [],
       userAgentString: "sip.js",
@@ -245,10 +243,6 @@ export class OutgoingRequestMessage {
    * @param transport - The sent protocol transport.
    */
   public setViaHeader(branch: string, transport: string): void {
-    // FIXME: Hack
-    if (this.options.hackViaTcp) {
-      transport = "TCP";
-    }
     let via = "SIP/2.0/" + transport;
     via += " " + this.options.viaHost + ";branch=" + branch;
     if (this.options.forceRport) {

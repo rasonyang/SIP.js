@@ -127,24 +127,6 @@ export interface UserAgentOptions {
   gracefulShutdown?: boolean;
 
   /**
-   * Hack
-   * @deprecated TBD
-   */
-  hackIpInContact?: boolean | string;
-
-  /**
-   * Hack
-   * @deprecated TBD
-   */
-  hackAllowUnregisteredOptionTags?: boolean;
-
-  /**
-   * Hack
-   * @deprecated TBD
-   */
-  hackViaTcp?: boolean;
-
-  /**
    * UUID to provide with "+sip.instance" Contact header parameter.
    * @defaultValue A randomly generated uuid
    */
@@ -249,7 +231,7 @@ export interface UserAgentOptions {
    * @remarks
    * Setting an extra option tag does not enable support for the associated extension
    * it simply adds the tag to the list of supported options.
-   * See {@link UserAgentRegisteredOptionTags} for valid option tags.
+   * The tags are sent as given. {@link UserAgentRegisteredOptionTags} has the registered ones.
    * @defaultValue `[]`
    */
   sipExtensionExtraSupported?: Array<string>;

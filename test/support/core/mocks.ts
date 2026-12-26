@@ -1,5 +1,5 @@
 import { vi, type Mocked } from "vitest";
-import { SIPExtension, UserAgent, UserAgentRegisteredOptionTags } from "../../../lib/api/index.js";
+import { SIPExtension, UserAgent } from "../../../lib/api/index.js";
 import {
   DigestAuthentication,
   IncomingAckRequest,
@@ -223,9 +223,6 @@ export function makeUserAgentCoreConfigurationFromUserAgent(ua: UserAgent): User
   if (ua.configuration.sipExtensionExtraSupported) {
     supportedOptionTags.push(...ua.configuration.sipExtensionExtraSupported);
   }
-  if (!ua.configuration.hackAllowUnregisteredOptionTags) {
-    supportedOptionTags = supportedOptionTags.filter((optionTag) => UserAgentRegisteredOptionTags[optionTag]);
-  }
   supportedOptionTags = Array.from(new Set(supportedOptionTags)); // array of unique values
 
   // FIXME: TODO: This was ported, but this is and was just plain broken.
@@ -240,7 +237,6 @@ export function makeUserAgentCoreConfigurationFromUserAgent(ua: UserAgent): User
     contact: ua.contact,
     displayName: ua.configuration.displayName,
     loggerFactory: ua.getLoggerFactory(),
-    hackViaTcp: ua.configuration.hackViaTcp,
     routeSet: ua.configuration.preloadedRouteSet,
     supportedOptionTags,
     supportedOptionTagsResponse,

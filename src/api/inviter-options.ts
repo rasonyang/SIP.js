@@ -27,10 +27,6 @@ export interface InviterOptions extends SessionOptions {
   from?: RequestParty;
   /** The URI and the display name in the To header. Without a URI it has the target. */
   to?: RequestParty;
-  /** @deprecated TODO: provide alternative. */
-  renderbody?: string;
-  /** @deprecated TODO: provide alternative. */
-  rendertype?: string;
   /** Modifiers to pass to SessionDescriptionHandler during the initial INVITE transaction. */
   sessionDescriptionHandlerModifiers?: Array<SessionDescriptionHandlerModifier>;
   /** Options to pass to SessionDescriptionHandler during the initial INVITE transaction. */

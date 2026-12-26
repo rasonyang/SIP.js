@@ -11,7 +11,6 @@ import { Body } from "../core/messages/body.js";
 import { IncomingResponse } from "../core/messages/incoming-response.js";
 import { Logger } from "../core/log/logger.js";
 import { OutgoingRequestMessage, OutgoingRequestMessageOptions } from "../core/messages/outgoing-request-message.js";
-import { RequestOptions } from "../core/messages/outgoing-request.js";
 import { Session as SessionDialog, SignalingState } from "../core/session/session.js";
 import { getReasonPhrase, newTag } from "../core/messages/utils.js";
 import { InviterCancelOptions } from "./inviter-cancel-options.js";
@@ -140,8 +139,6 @@ export class Inviter extends Session {
     // Session parent properties
     this._contact = contact;
     this._referralInviterOptions = inviterOptions;
-    this._renderbody = options.renderbody;
-    this._rendertype = options.rendertype;
 
     // Modifiers and options for initial INVITE transaction
     if (options.sessionDescriptionHandlerModifiers) {
@@ -387,10 +384,6 @@ export class Inviter extends Session {
 
     // just send an INVITE with no sdp...
     if (options.withoutSdp || this.inviteWithoutSdp) {
-      if (this._renderbody && this._rendertype) {
-        this.outgoingRequestMessage.body = { contentType: this._rendertype, body: this._renderbody };
-      }
-
       // transition state
       this.stateTransition(SessionState.Establishing);
 
@@ -881,13 +874,7 @@ export class Inviter extends Session {
         return this.setAnswer(answer, options)
           .then(() => {
             // This session has completed an initial offer/answer exchange...
-            let ackOptions: RequestOptions | undefined;
-            if (this._renderbody && this._rendertype) {
-              ackOptions = {
-                body: { contentDisposition: "render", contentType: this._rendertype, content: this._renderbody }
-              };
-            }
-            inviteResponse.ack(ackOptions);
+            inviteResponse.ack();
             this.stateTransition(SessionState.Established);
           })
           .catch((error: Error) => {

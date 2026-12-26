@@ -35,7 +35,7 @@ import { Session } from "./session.js";
 import { Subscription } from "./subscription.js";
 import { Transport } from "./transport.js";
 import { UserAgentDelegate } from "./user-agent-delegate.js";
-import { SIPExtension, UserAgentOptions, UserAgentRegisteredOptionTags } from "./user-agent-options.js";
+import { SIPExtension, UserAgentOptions } from "./user-agent-options.js";
 import { UserAgentState } from "./user-agent-state.js";
 
 /**
@@ -108,19 +108,6 @@ export class UserAgent {
       // apply any options passed in via the constructor
       ...UserAgent.stripUndefinedProperties(options)
     };
-
-    // viaHost is hack
-    if (this.options.hackIpInContact) {
-      if (typeof this.options.hackIpInContact === "boolean" && this.options.hackIpInContact) {
-        const from = 1;
-        const to = 254;
-        const octet: number = Math.floor(Math.random() * (to - from + 1) + from);
-        // random Test-Net IP (http://tools.ietf.org/html/rfc5735)
-        this.options.viaHost = "192.0.2." + octet;
-      } else if (this.options.hackIpInContact) {
-        this.options.viaHost = this.options.hackIpInContact;
-      }
-    }
 
     // initialize logger & logger factory
     this.loggerFactory = new LoggerFactory();
@@ -224,9 +211,6 @@ export class UserAgent {
       displayName: "",
       forceRport: false,
       gracefulShutdown: true,
-      hackAllowUnregisteredOptionTags: false,
-      hackIpInContact: false,
-      hackViaTcp: false,
       instanceId: "",
       instanceIdAlwaysAdded: false,
       logBuiltinEnabled: true,
@@ -607,9 +591,6 @@ export class UserAgent {
     if (this.options.sipExtensionExtraSupported) {
       supportedOptionTags.push(...this.options.sipExtensionExtraSupported);
     }
-    if (!this.options.hackAllowUnregisteredOptionTags) {
-      supportedOptionTags = supportedOptionTags.filter((optionTag) => UserAgentRegisteredOptionTags[optionTag]);
-    }
     supportedOptionTags = Array.from(new Set(supportedOptionTags)); // array of unique values
 
     // FIXME: TODO: This was ported, but this is and was just plain broken.
@@ -624,7 +605,6 @@ export class UserAgent {
       contact: this.contact,
       displayName: this.options.displayName,
       loggerFactory: this.loggerFactory,
-      hackViaTcp: this.options.hackViaTcp,
       routeSet: this.options.preloadedRouteSet,
       remoteControlEvents: this.options.remoteControlEvents,
       supportedOptionTags,
