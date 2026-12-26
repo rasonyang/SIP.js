@@ -1,6 +1,6 @@
 # SIP.js fork
 
-A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own, with extensions for BroadSoft and FreeSWITCH.
+A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own, with extensions for BroadSoft and FreeSWITCH. It does not merge from upstream any more; a fix from there which is needed is ported by hand.
 
 ## Layout
 
@@ -19,8 +19,10 @@ A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own
 
 ## Rules
 
-- Keep the public API compatible, including paths such as `sip.js/lib/api/...`, which applications import directly.
+- Keep the public API compatible, including paths such as `sip.js/lib/api/...`, which applications import directly. What is deprecated is removed in a minor release, with its replacement in `CHANGELOG.md`.
+- The library is for browsers only: Chrome, Edge and Safari. No CommonJS build, and no code for other browsers.
 - No runtime dependencies, and no side effects on import.
-- Keep the difference from upstream small: do not reformat or tidy up code which the change does not need.
+- No legacy: remove what is outdated or unused, do not work around it. Code does not stay as it is only because upstream has it.
+- One subject for each pull request: cleaning up and reformatting get their own.
 - A bug fix comes with a spec which fails without it.
 - `main` takes pull requests only, and the check `test` must be green. For releases see `RELEASE.md`.
