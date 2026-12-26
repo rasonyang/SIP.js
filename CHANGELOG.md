@@ -4,16 +4,27 @@ This fork is maintained on its own and has versions of its own, starting with `0
 
 ## 0.23.0
 
-What was deprecated is removed. An application which uses none of it sends the same messages as before, except for what is under "Changed".
+What was deprecated is removed. An application which uses none of it sends the same messages as before, except for what is under "Fixed" and "Changed".
 
 ### Added
 
 - `from` and `to` in the options of `Inviter`, `Messager`, `Registerer` and `Publisher`: the URI and the display name in the From and the To header, each of the new type `RequestParty`, `{ uri?: URI; displayName?: string }`. An empty `displayName` sends no name, and without one the name of the user agent is sent in From. An anonymous call ignores `from`.
 - `contentType` in `PublisherPublishOptions`: the type of the content which is published. The default is `text/plain`. Content which is sent again after a 412 or a 423 has the type it had.
+- `remoteControlEvents` in `UserAgentOptions`: the events of a NOTIFY with which the server controls the phone. Within a call these are passed to the application also before the session is established, and are assigned by their Call-ID and From tag if their To tag matches no dialog. The default is `["talk", "hold"]`, as before; with an empty array no event is treated in this way.
+
+### Fixed
+
+- After a 3xx response to a re-INVITE the session is as it was before, like after a refused one, and either side can send the next re-INVITE. Before, every further one failed until the end of the call. The application is told through `onRedirect` of the `requestDelegate`, once the session is restored. This includes `hold()` and `unhold()` of `SessionManager` and `SimpleUser`. ([#6](https://github.com/rasonyang/SIP.js/issues/6))
+- A NOTIFY other than `Event: talk` and `Event: hold` which arrives before an incoming call is established is answered with a 200 again. In `0.22.0` it got no response. The application is not told. ([#12](https://github.com/rasonyang/SIP.js/issues/12))
+- A call no longer gets stuck because the first `RSeq` of a reliable provisional response is 0, which was so in about one of 10,000. It starts at 1, and a 0 from `0.22.0` or earlier is acknowledged. ([#35](https://github.com/rasonyang/SIP.js/issues/35))
 
 ### Changed
 
 - The tags in `sipExtensionExtraSupported` are sent as given. Before, the ones which are not registered were dropped without a word.
+- The library is published as ES2022, where it was ES2017, and supports Chrome and Edge from version 94 and Safari from 16.4. **Build tools which do not know ES2022 have to transform it.** Class fields are native now, which can matter to a class which extends one of the library: a field declared without a value exists from the start, as `undefined`.
+- `BroadSoft` is exported from `sip.js` and from `sip.js/lib/api/broadsoft/index.js` as before, but no longer from `sip.js/lib/api/index.js`. The other files in `sip.js/lib/api/broadsoft` are now in `sip.js/lib/extensions/broadsoft`.
+- Installing from git needs Node 22.18, 24.11 or 26 and later.
+- The default `User-Agent` header is `SIP.js/0.23.0`.
 
 ### Removed
 
@@ -55,6 +66,14 @@ Without a replacement:
 | `DTMF` in `sip.js/lib/api/dtmf.js` | Nothing used it. `onCallDTMFReceived` stays |
 | `Subscriber._refresh()` | It was internal. `subscribe()` does the same |
 | `kind` of the transactions in `sip.js/lib/core` | `instanceof` tells the same |
+
+### Known issues
+
+- [#7](https://github.com/rasonyang/SIP.js/issues/7): after a refused upgrade to video the camera stays on, and every later offer has video again.
+- [#8](https://github.com/rasonyang/SIP.js/issues/8): audio is lost when video in the first media section is removed or paused.
+- [#10](https://github.com/rasonyang/SIP.js/issues/10): `SessionManager` and the BroadSoft helpers do not know of each other's hold. Resume a call in the way it was held.
+- [#23](https://github.com/rasonyang/SIP.js/issues/23): after an incoming call is declined or cancelled, a NOTIFY gets no response until the peer has acknowledged that.
+- [#50](https://github.com/rasonyang/SIP.js/issues/50): a `Publisher` throws an error which the application cannot catch when a response does not fit its state, for example the second of two refused ones.
 
 ## 0.22.0
 
