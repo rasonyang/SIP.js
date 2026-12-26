@@ -199,7 +199,6 @@ export class UserAgentCore {
     const callIdPrefix = this.configuration.sipjsId;
     const fromDisplayName = this.configuration.displayName;
     const forceRport = this.configuration.viaForceRport;
-    const hackViaTcp = this.configuration.hackViaTcp;
     const optionTags = this.configuration.supportedOptionTags.slice();
     if (method === C.REGISTER) {
       optionTags.push("path", "gruu");
@@ -215,7 +214,6 @@ export class UserAgentCore {
       callIdPrefix,
       forceRport,
       fromDisplayName,
-      hackViaTcp,
       optionTags,
       routeSet,
       userAgentString,

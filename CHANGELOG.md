@@ -4,12 +4,16 @@ This fork is maintained on its own and has versions of its own, starting with `0
 
 ## 0.23.0
 
-What was deprecated is removed. An application which uses none of it sends the same messages as before.
+What was deprecated is removed. An application which uses none of it sends the same messages as before, except for what is under "Changed".
 
 ### Added
 
 - `from` and `to` in the options of `Inviter`, `Messager`, `Registerer` and `Publisher`: the URI and the display name in the From and the To header, each of the new type `RequestParty`, `{ uri?: URI; displayName?: string }`. An empty `displayName` sends no name, and without one the name of the user agent is sent in From. An anonymous call ignores `from`.
 - `contentType` in `PublisherPublishOptions`: the type of the content which is published. The default is `text/plain`. Content which is sent again after a 412 or a 423 has the type it had.
+
+### Changed
+
+- The tags in `sipExtensionExtraSupported` are sent as given. Before, the ones which are not registered were dropped without a word.
 
 ### Removed
 
@@ -20,6 +24,9 @@ What was deprecated is removed. An application which uses none of it sends the s
 - `instanceId` of the registerer: the REGISTER has no `reg-id` and no `+sip.instance`.
 - `params`: From and To have what they have without it.
 - `contentType` in the constructor of the publisher: the content is sent as `text/plain`.
+- `hackIpInContact`: the host in Contact and Via is `viaHost`, by default a random name in `.invalid`.
+- `hackViaTcp`: Via has the protocol of the transport.
+- `renderbody` and `rendertype`: the text is not sent.
 
 With a replacement:
 
@@ -32,6 +39,8 @@ With a replacement:
 | `SimpleUser.remoteAudioTrack`, `remoteVideoTrack` | `remoteMediaStream?.getAudioTracks()[0]`, `remoteMediaStream?.getVideoTracks()[0]` |
 | `RegistererOptions.instanceId` | `UserAgentOptions.instanceId` together with `RegistererOptions.regId`. `instanceId` alone set `regId` to 1 |
 | `UserAgentOptions.reconnectionAttempts`, `reconnectionDelay` | `onDisconnect(error)` of the delegate and `userAgent.reconnect()`, see the example in [docs/api.md](https://github.com/rasonyang/SIP.js/blob/v0.23.0/docs/api.md). The options of the same name of `SessionManager` and `SimpleUser` stay |
+| `UserAgentOptions.hackIpInContact` | `viaHost`, which sets the same value. `true` made up an address in `192.0.2.0/24`, now the application gives one |
+| `UserAgentOptions.hackAllowUnregisteredOptionTags` | Nothing: `sipExtensionExtraSupported` is enough |
 | `PublisherOptions.body` | `publish(content)`. The option had no effect |
 | `params` of `InviterOptions`, `MessagerOptions`, `RegistererOptions` and `PublisherOptions` | `from` and `to`. `fromUri` is `from.uri`, `fromDisplayName` is `from.displayName`, `toUri` is `to.uri`, `toDisplayName` is `to.displayName`. `UserAgent.makeURI()` makes a URI from a string, which is no longer taken. `fromTag` has no replacement: the library makes the tag |
 | `PublisherOptions.contentType` | `publish(content, { contentType })`, each time |
@@ -41,6 +50,8 @@ Without a replacement:
 
 | Removed | Why |
 |---|---|
+| `InviterOptions.renderbody`, `rendertype` | They put a text into an INVITE without SDP or into the ACK. A text which came that way was never given to the application. To send one in a call there are `session.message()` and `session.info()` |
+| `hackViaTcp` in `UserAgentOptions`, and in `UserAgentCoreConfiguration` and `OutgoingRequestMessageOptions` in `sip.js/lib/core` | It wrote `TCP` into the Via header of a WebSocket connection, for which RFC 7118 has `WS` and `WSS` |
 | `DTMF` in `sip.js/lib/api/dtmf.js` | Nothing used it. `onCallDTMFReceived` stays |
 | `Subscriber._refresh()` | It was internal. `subscribe()` does the same |
 | `kind` of the transactions in `sip.js/lib/core` | `instanceof` tells the same |

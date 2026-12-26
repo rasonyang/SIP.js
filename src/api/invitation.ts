@@ -138,11 +138,6 @@ export class Invitation extends Session {
       this._assertedIdentity = Grammar.nameAddrHeaderParse(assertedIdentity);
     }
     this._contact = this.userAgent.contact.toString();
-    const contentDisposition = incomingRequestMessage.parseHeader("Content-Disposition");
-    if (contentDisposition && contentDisposition.type === "render") {
-      this._renderbody = incomingRequestMessage.body;
-      this._rendertype = incomingRequestMessage.getHeader("Content-Type");
-    }
 
     // Identifier
     this._id = incomingRequestMessage.callId + incomingRequestMessage.fromTag;

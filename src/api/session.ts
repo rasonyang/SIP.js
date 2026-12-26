@@ -92,10 +92,6 @@ export abstract class Session {
   protected _dialog: SessionDialog | undefined;
   /** @internal */
   protected _referralInviterOptions: InviterOptions | undefined; // FIXME: This is not getting set by Invitation
-  /** @internal */
-  protected _renderbody: string | undefined;
-  /** @internal */
-  protected _rendertype: string | undefined;
 
   /** If defined, NOTIFYs associated with a REFER subscription are delivered here. */
   private onNotify: ((notification: Notification) => void) | undefined;
@@ -866,11 +862,6 @@ export abstract class Session {
         const body = getBody(request.message);
         // If the ACK doesn't have an answer, nothing to be done.
         if (!body) {
-          return Promise.resolve();
-        }
-        if (body.contentDisposition === "render") {
-          this._renderbody = body.content;
-          this._rendertype = body.contentType;
           return Promise.resolve();
         }
         if (body.contentDisposition !== "session") {

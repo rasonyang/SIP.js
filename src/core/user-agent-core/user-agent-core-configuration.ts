@@ -49,11 +49,6 @@ export interface UserAgentCoreConfiguration {
   loggerFactory: LoggerFactory;
 
   /**
-   * Force Via header field transport to TCP.
-   */
-  hackViaTcp: boolean;
-
-  /**
    * Preloaded route set.
    */
   routeSet: Array<string>;
