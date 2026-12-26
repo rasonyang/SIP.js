@@ -152,6 +152,16 @@ export class SwitchFake {
     ]);
   }
 
+  /** Acknowledges the final response to an INVITE of the switch, if it is not a 2xx. */
+  public async acknowledge(invite: string): Promise<string> {
+    const response = await this.finalResponse(invite);
+    return this.deliver(`ACK ${this.phone.uri} SIP/2.0`, [
+      ...["Via", "Max-Forwards", "From", "Call-ID"].map((name) => `${name}: ${header(invite, name)}`),
+      `To: ${header(response, "To")}`,
+      `CSeq: ${parseInt(header(invite, "CSeq"), 10)} ACK`
+    ]);
+  }
+
   /** Responds to a request of the phone and returns the response. */
   public respond(request: string, status: string, sdp = "", toTag = "", headers: Array<string> = []): string {
     const to = header(request, "To");

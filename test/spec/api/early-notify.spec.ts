@@ -150,16 +150,65 @@ describe("a NOTIFY in the dialog of an incoming call", () => {
     expect(events).toStrictEqual(["presence"]);
   });
 
-  // The dialog is still there until the peer has acknowledged the final response, which it does not do here.
-  it("control: is not accepted once the call is declined or cancelled", async () => {
-    for (const end of [(): Promise<void> => invitation.reject(), (): string => peer.cancel(invite)]) {
-      await ring();
-      await end();
-      await settle();
-      expect(invitation.state).toBe(SessionState.Terminated);
-      expect(await notify("presence")).toStrictEqual([]);
-      expect(await notify("talk")).toStrictEqual([]);
-    }
-    expect(events).toStrictEqual([]);
+  // The dialog is still there until the peer has acknowledged the final response, which it only does where a test says so.
+  const ends: Array<[string, () => unknown]> = [
+    ["declined", (): unknown => invitation.reject()],
+    ["cancelled", (): unknown => peer.cancel(invite)]
+  ];
+  ends.forEach(([name, end]) => {
+    describe(`once the call is ${name}`, () => {
+      async function endCall(): Promise<void> {
+        await end();
+        await settle();
+        expect(invitation.state).toBe(SessionState.Terminated);
+      }
+
+      async function expectRefused(): Promise<void> {
+        for (const event of ["presence", "talk", "hold"]) {
+          expect(await notify(event), event).toStrictEqual([481]);
+        }
+        expect(events).toStrictEqual([]);
+      }
+
+      it("is refused with 481 before the ACK, and the application is not told", async () => {
+        await ring();
+        await endCall();
+        await expectRefused();
+      });
+
+      it("control: is refused with 481 after the ACK, and the application is not told", async () => {
+        await ring();
+        await endCall();
+        await peer.acknowledge(invite);
+        await settle();
+        await expectRefused();
+      });
+
+      it("is refused with 481 if the answer was under way", async () => {
+        await ring();
+        await answerSlowly();
+        await endCall();
+        await expectRefused();
+      });
+
+      it("is refused with 481 if a reliable provisional response still waits for its PRACK", async () => {
+        invite = peer.invite({ body: "SDP OFFER", headers: ["Require: 100rel"] });
+        await settle();
+        invitation.progress().catch(() => undefined);
+        call = await peer.ringing(invite);
+        await endCall();
+        await expectRefused();
+      });
+
+      // FreeSWITCH sends it after a hold. The core assigns it to the call by its Call-ID.
+      it("is refused with 481 if the To tag of the talk is that of the From", async () => {
+        await ring();
+        await endCall();
+        const request = peer.notify(call, "talk", { toTag: call.switchTag });
+        await settle();
+        expect(peer.statusCodes(request)).toStrictEqual([481]);
+        expect(events).toStrictEqual([]);
+      });
+    });
   });
 });
