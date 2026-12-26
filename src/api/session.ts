@@ -565,9 +565,13 @@ export abstract class Session {
       onProgress: (response): void => {
         return;
       },
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       onRedirect: (response): void => {
-        return;
+        this.logger.warn("Received a 3xx response to re-INVITE, which is not followed");
+        undo(!options.withoutSdp).then(() => {
+          if (options.requestDelegate && options.requestDelegate.onRedirect) {
+            options.requestDelegate.onRedirect(response);
+          }
+        });
       },
       onReject: (response): void => {
         this.logger.warn("Received a non-2xx response to re-INVITE");
