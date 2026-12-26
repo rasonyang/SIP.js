@@ -1060,16 +1060,17 @@ export abstract class Session {
     this.logger.log("Session.onNotifyRequest");
 
     if (this.state !== SessionState.Established) {
+      if (this.state !== SessionState.Initial && this.state !== SessionState.Establishing) {
+        this.logger.error(`NOTIFY received while in state ${this.state}, dropping request`);
+        return;
+      }
       // A server sends a remote control NOTIFY (by default Event: talk/hold) on the early
-      // dialog too, so those specific events are also accepted while the session is Initial
-      // or Establishing. All other NOTIFY retain the Established-only rule.
+      // dialog too, so those specific events are handled below as in an established session.
+      // Any other NOTIFY is accepted, but the application is not told.
       const eventHeader = request.message.getHeader("event");
       const eventType = eventHeader ? eventHeader.split(";")[0].trim() : "";
-      const earlyRemoteControl =
-        isRemoteControlEvent(eventType, this.userAgent.configuration.remoteControlEvents) &&
-        (this.state === SessionState.Initial || this.state === SessionState.Establishing);
-      if (!earlyRemoteControl) {
-        this.logger.error(`NOTIFY received while in state ${this.state}, dropping request`);
+      if (!isRemoteControlEvent(eventType, this.userAgent.configuration.remoteControlEvents)) {
+        request.accept();
         return;
       }
     }

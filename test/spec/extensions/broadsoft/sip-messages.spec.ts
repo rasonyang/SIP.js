@@ -343,12 +343,11 @@ describe("BroadSoft SIP messages", () => {
       expect(peer.statusCodes(notify)).toEqual([489]);
     });
 
-    // This is a fault, see https://github.com/rasonyang/SIP.js/issues/12. It has to be [200] when that is fixed.
-    it("gets no response with another event", async () => {
+    it("is answered with 200 with another event, and the application is not told", async () => {
       await ring();
       const notify = peer.notify(call, "presence");
       await settle(200);
-      expect(peer.statusCodes(notify)).toEqual([]);
+      expect(peer.statusCodes(notify)).toEqual([200]);
       expect(events).toEqual([]);
     });
 
