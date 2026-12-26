@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 /* eslint-disable @typescript-eslint/no-use-before-define */
 import {
   Invitation,
@@ -11,26 +12,26 @@ import {
 } from "../../../lib/api/index.js";
 import { URI } from "../../../lib/grammar/index.js";
 import { IncomingResponse, OutgoingRequestDelegate, SignalingState } from "../../../lib/core/index.js";
-import { EmitterSpy, makeEmitterSpy } from "../../support/api/emitter-spy.js";
-import { connectUserFake, makeUserFake, UserFake } from "../../support/api/user-fake.js";
-import { soon } from "../../support/api/utils.js";
+import { EmitterSpy, makeEmitterSpy } from "../../support/emitter-spy.js";
+import { connectUserFake, makeUserFake, UserFake } from "../../support/user-fake.js";
+import { soon } from "../../support/core/utils.js";
 
-const SIP_ACK = [jasmine.stringMatching(/^ACK/)];
-const SIP_BYE = [jasmine.stringMatching(/^BYE/)];
-const SIP_INVITE = [jasmine.stringMatching(/^INVITE/)];
-const SIP_MESSAGE = [jasmine.stringMatching(/^MESSAGE/)];
-const SIP_NOTIFY = [jasmine.stringMatching(/^NOTIFY/)];
-const SIP_REFER = [jasmine.stringMatching(/^REFER/)];
-const SIP_100 = [jasmine.stringMatching(/^SIP\/2.0 100/)];
-const SIP_180 = [jasmine.stringMatching(/^SIP\/2.0 180/)];
-const SIP_200 = [jasmine.stringMatching(/^SIP\/2.0 200/)];
-const SIP_202 = [jasmine.stringMatching(/^SIP\/2.0 202/)];
-const SIP_404 = [jasmine.stringMatching(/^SIP\/2.0 404/)];
-const SIP_407 = [jasmine.stringMatching(/^SIP\/2.0 407/)];
-const SIP_481 = [jasmine.stringMatching(/^SIP\/2.0 481/)];
-const SIP_488 = [jasmine.stringMatching(/^SIP\/2.0 488/)];
-const SIP_500 = [jasmine.stringMatching(/^SIP\/2.0 500/)];
-const SIP_RETRY_AFTER = [jasmine.stringMatching(/Retry-After: /)];
+const SIP_ACK = [expect.stringMatching(/^ACK/)];
+const SIP_BYE = [expect.stringMatching(/^BYE/)];
+const SIP_INVITE = [expect.stringMatching(/^INVITE/)];
+const SIP_MESSAGE = [expect.stringMatching(/^MESSAGE/)];
+const SIP_NOTIFY = [expect.stringMatching(/^NOTIFY/)];
+const SIP_REFER = [expect.stringMatching(/^REFER/)];
+const SIP_100 = [expect.stringMatching(/^SIP\/2.0 100/)];
+const SIP_180 = [expect.stringMatching(/^SIP\/2.0 180/)];
+const SIP_200 = [expect.stringMatching(/^SIP\/2.0 200/)];
+const SIP_202 = [expect.stringMatching(/^SIP\/2.0 202/)];
+const SIP_404 = [expect.stringMatching(/^SIP\/2.0 404/)];
+const SIP_407 = [expect.stringMatching(/^SIP\/2.0 407/)];
+const SIP_481 = [expect.stringMatching(/^SIP\/2.0 481/)];
+const SIP_488 = [expect.stringMatching(/^SIP\/2.0 488/)];
+const SIP_500 = [expect.stringMatching(/^SIP\/2.0 500/)];
+const SIP_RETRY_AFTER = [expect.stringMatching(/Retry-After: /)];
 
 //
 // Simulatineous SIP Request Processing
@@ -76,10 +77,13 @@ describe("API Session In-Dialog", () => {
   let invitation: Invitation;
   let invitationStateSpy: EmitterSpy<SessionState>;
 
-  const inviterRequestDelegateMock = jasmine.createSpyObj<Required<OutgoingRequestDelegate>>(
-    "OutgoingRequestDelegate",
-    ["onAccept", "onProgress", "onRedirect", "onReject", "onTrying"]
-  );
+  const inviterRequestDelegateMock = {
+    onAccept: vi.fn(),
+    onProgress: vi.fn(),
+    onRedirect: vi.fn(),
+    onReject: vi.fn(),
+    onTrying: vi.fn()
+  } as unknown as Mocked<Required<OutgoingRequestDelegate>>;
 
   function reinviteAccepted(withoutSdp: boolean): void {
     beforeEach(async () => {
@@ -91,30 +95,28 @@ describe("API Session In-Dialog", () => {
     it("her ua should send INVITE, ACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-      expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+      expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
     });
 
     it("her ua should receive 200", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
     });
 
     it("her signaling should be stable", () => {
       if (!inviter.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(inviter.dialog.signalingState).toEqual(SignalingState.Stable);
+      expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
     });
 
     it("his signaling should be stable", () => {
       if (!invitation.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(invitation.dialog.signalingState).toEqual(SignalingState.Stable);
+      expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Stable);
     });
   }
 
@@ -152,33 +154,31 @@ describe("API Session In-Dialog", () => {
     it("her ua should send INVITE, ACK, INVITE, ACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(4);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-      expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
-      expect(spy.calls.argsFor(2)).toEqual(SIP_INVITE);
-      expect(spy.calls.argsFor(3)).toEqual(SIP_ACK);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+      expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
+      expect(spy.mock.calls[2]).toStrictEqual(SIP_INVITE);
+      expect(spy.mock.calls[3]).toStrictEqual(SIP_ACK);
     });
 
     it("her ua should receive 407, 200", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_407);
-      expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_407);
+      expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
     });
 
     it("her signaling should be stable", () => {
       if (!inviter.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(inviter.dialog.signalingState).toEqual(SignalingState.Stable);
+      expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
     });
 
     it("his signaling should be stable", () => {
       if (!invitation.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(invitation.dialog.signalingState).toEqual(SignalingState.Stable);
+      expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Stable);
     });
   }
 
@@ -190,7 +190,7 @@ describe("API Session In-Dialog", () => {
         if (!invitation.sessionDescriptionHandler) {
           throw new Error("SDH undefined.");
         }
-        const sdh = invitation.sessionDescriptionHandler as jasmine.SpyObj<SessionDescriptionHandler>;
+        const sdh = invitation.sessionDescriptionHandler as Mocked<SessionDescriptionHandler>;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (sdh as any).getDescriptionUndefinedBodyOnce = true;
       }
@@ -202,62 +202,60 @@ describe("API Session In-Dialog", () => {
       it("her ua should send INVITE, ACK, BYE", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(3);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
-        expect(spy.calls.argsFor(2)).toEqual(SIP_BYE);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[2]).toStrictEqual(SIP_BYE);
       });
 
       it("her ua should receive 200, 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
       });
     } else {
       it("her ua should send INVITE, ACK, BYE, 481", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(4);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
-        expect(spy.calls.argsFor(2)).toEqual(SIP_BYE);
-        expect(spy.calls.argsFor(3)).toEqual(SIP_481);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[2]).toStrictEqual(SIP_BYE);
+        expect(spy.mock.calls[3]).toStrictEqual(SIP_481);
       });
 
       it("her ua should receive 200, BYE, 481", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(3);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
-        expect(spy.calls.argsFor(2)).toEqual(SIP_481);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
+        expect(spy.mock.calls[2]).toStrictEqual(SIP_481);
       });
     }
 
     it("her signaling should be closed", () => {
       if (!inviter.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(inviter.dialog.signalingState).toEqual(SignalingState.Closed);
+      expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Closed);
     });
 
     it("his signaling should be closed", () => {
       if (!invitation.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(invitation.dialog.signalingState).toEqual(SignalingState.Closed);
+      expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Closed);
     });
 
     it("her session state should transition 'terminated'", () => {
       const spy = inviterStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)[0]).toEqual(SessionState.Terminated);
+      expect(spy.mock.calls[0][0]).toStrictEqual(SessionState.Terminated);
     });
 
     it("his session state should transition 'terminated'", () => {
       const spy = invitationStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)[0]).toEqual(SessionState.Terminated);
+      expect(spy.mock.calls[0][0]).toStrictEqual(SessionState.Terminated);
     });
   }
 
@@ -273,9 +271,9 @@ describe("API Session In-Dialog", () => {
           if (!sessionDescriptionHandler) {
             throw new Error("Session description handler undefined");
           }
-          const sdh = sessionDescriptionHandler as jasmine.SpyObj<Required<SessionDescriptionHandler>>; // assumes a spy
-          sdh.getDescription.and.callFake(() => Promise.reject(new Error("Failed to get description.")));
-          sdh.setDescription.and.callFake(() => Promise.reject(new Error("Failed to set description.")));
+          const sdh = sessionDescriptionHandler as Mocked<Required<SessionDescriptionHandler>>; // assumes a spy
+          sdh.getDescription.mockImplementation(() => Promise.reject(new Error("Failed to get description.")));
+          sdh.setDescription.mockImplementation(() => Promise.reject(new Error("Failed to set description.")));
         })
         .then(() => alice.transport.waitSent()); // ACK
     });
@@ -284,62 +282,60 @@ describe("API Session In-Dialog", () => {
       it("her ua should send INVITE, ACK, BYE, 481", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(4);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
-        expect(spy.calls.argsFor(2)).toEqual(SIP_BYE);
-        expect(spy.calls.argsFor(3)).toEqual(SIP_481);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[2]).toStrictEqual(SIP_BYE);
+        expect(spy.mock.calls[3]).toStrictEqual(SIP_481);
       });
 
       it("her ua should receive 200, BYE, 481", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(3);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
-        expect(spy.calls.argsFor(2)).toEqual(SIP_481);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
+        expect(spy.mock.calls[2]).toStrictEqual(SIP_481);
       });
     } else {
       it("her ua should send INVITE, ACK, BYE", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(3);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
-        expect(spy.calls.argsFor(2)).toEqual(SIP_BYE);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[2]).toStrictEqual(SIP_BYE);
       });
 
       it("her ua should receive 200, 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
       });
     }
 
     it("her signaling should be closed", () => {
       if (!inviter.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(inviter.dialog.signalingState).toEqual(SignalingState.Closed);
+      expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Closed);
     });
 
     it("his signaling should be closed", () => {
       if (!invitation.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(invitation.dialog.signalingState).toEqual(SignalingState.Closed);
+      expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Closed);
     });
 
     it("her session state should transition 'terminated'", () => {
       const spy = inviterStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)[0]).toEqual(SessionState.Terminated);
+      expect(spy.mock.calls[0][0]).toStrictEqual(SessionState.Terminated);
     });
 
     it("his session state should transition 'terminated'", () => {
       const spy = invitationStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)[0]).toEqual(SessionState.Terminated);
+      expect(spy.mock.calls[0][0]).toStrictEqual(SessionState.Terminated);
     });
   }
 
@@ -351,52 +347,53 @@ describe("API Session In-Dialog", () => {
           return;
         } // ignore invite
       };
-      return inviter.invite({ withoutSdp });
+      // Hold his description back, so that the request stays in progress
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (invitation.sessionDescriptionHandler as any).getDescriptionHoldOnce = true;
+      const received = bob.transport.waitReceived(); // INVITE
+      await inviter.invite({ withoutSdp });
+      await received;
     });
 
     it("her ua should send INVITE", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
     });
 
     it("her ua should reject an additional INVITE", () => {
       inviter.invite({ withoutSdp }).catch((error: Error) => {
-        expect(error).toEqual(jasmine.any(RequestPendingError));
+        expect(error).toStrictEqual(expect.any(RequestPendingError));
       });
     });
 
     if (withoutSdp) {
       it("her signaling should be stable", () => {
         if (!inviter.dialog) {
-          fail("Session dialog undefined");
-          return;
+          expect.fail("Session dialog undefined");
         }
-        expect(inviter.dialog.signalingState).toEqual(SignalingState.Stable);
+        expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
       });
 
       it("his signaling should be stable", () => {
         if (!invitation.dialog) {
-          fail("Session dialog undefined");
-          return;
+          expect.fail("Session dialog undefined");
         }
-        expect(invitation.dialog.signalingState).toEqual(SignalingState.Stable);
+        expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Stable);
       });
     } else {
       it("her signaling should be have local offer", () => {
         if (!inviter.dialog) {
-          fail("Session dialog undefined");
-          return;
+          expect.fail("Session dialog undefined");
         }
-        expect(inviter.dialog.signalingState).toEqual(SignalingState.HaveLocalOffer);
+        expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.HaveLocalOffer);
       });
 
       it("his signaling should be has remote offer", () => {
         if (!invitation.dialog) {
-          fail("Session dialog undefined");
-          return;
+          expect.fail("Session dialog undefined");
         }
-        expect(invitation.dialog.signalingState).toEqual(SignalingState.HaveRemoteOffer);
+        expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.HaveRemoteOffer);
       });
     }
   }
@@ -409,7 +406,7 @@ describe("API Session In-Dialog", () => {
         if (!invitation.sessionDescriptionHandler) {
           throw new Error("SDH undefined.");
         }
-        const sdh = invitation.sessionDescriptionHandler as jasmine.SpyObj<SessionDescriptionHandler>;
+        const sdh = invitation.sessionDescriptionHandler as Mocked<SessionDescriptionHandler>;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (sdh as any).getDescriptionRejectOnce = true;
       }
@@ -420,30 +417,28 @@ describe("API Session In-Dialog", () => {
     it("her ua should send INVITE, ACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-      expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+      expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
     });
 
     it("her ua should receive 488", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_488);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_488);
     });
 
     it("her signaling should be stable", () => {
       if (!inviter.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(inviter.dialog.signalingState).toEqual(SignalingState.Stable);
+      expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
     });
 
     it("his signaling should be stable", () => {
       if (!invitation.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(invitation.dialog.signalingState).toEqual(SignalingState.Stable);
+      expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Stable);
     });
   }
 
@@ -456,7 +451,7 @@ describe("API Session In-Dialog", () => {
         if (!invitation.sessionDescriptionHandler) {
           throw new Error("SDH undefined.");
         }
-        const sdh = invitation.sessionDescriptionHandler as jasmine.SpyObj<SessionDescriptionHandler>;
+        const sdh = invitation.sessionDescriptionHandler as Mocked<SessionDescriptionHandler>;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (sdh as any).getDescriptionRejectOnce = true;
       }
@@ -468,52 +463,59 @@ describe("API Session In-Dialog", () => {
           if (!sessionDescriptionHandler) {
             throw new Error("Session description handler undefined");
           }
-          const sdh = sessionDescriptionHandler as jasmine.SpyObj<Required<SessionDescriptionHandler>>; // assumes a spy
-          sdh.rollbackDescription.and.callFake(() => Promise.reject(new Error("Failed to rollback description.")));
+          const sdh = sessionDescriptionHandler as Mocked<Required<SessionDescriptionHandler>>; // assumes a spy
+          sdh.rollbackDescription.mockImplementation(() =>
+            Promise.reject(new Error("Failed to rollback description."))
+          );
         })
-        .then(() => alice.transport.waitSent()); // ACK
+        .then(() => alice.transport.waitSent()) // ACK
+        .then(() => {
+          bob.transportSendSpy.mockReturnValue(Promise.resolve()); // drop messages, which is the 200 to the BYE
+        });
+    });
+
+    afterEach(() => {
+      bob.transportSendSpy.mockReset(); // calls the original again
     });
 
     it("her ua should send INVITE, ACK, BYE", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(3);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-      expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
-      expect(spy.calls.argsFor(2)).toEqual(SIP_BYE);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+      expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
+      expect(spy.mock.calls[2]).toStrictEqual(SIP_BYE);
     });
 
     it("her ua should receive 488", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_488);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_488);
     });
 
     it("her signaling should be closed", () => {
       if (!inviter.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(inviter.dialog.signalingState).toEqual(SignalingState.Closed);
+      expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Closed);
     });
 
     it("his signaling should be closed", () => {
       if (!invitation.dialog) {
-        fail("Session dialog undefined");
-        return;
+        expect.fail("Session dialog undefined");
       }
-      expect(invitation.dialog.signalingState).toEqual(SignalingState.Closed);
+      expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Closed);
     });
 
     it("her session state should transition 'terminated'", () => {
       const spy = inviterStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)[0]).toEqual(SessionState.Terminated);
+      expect(spy.mock.calls[0][0]).toStrictEqual(SessionState.Terminated);
     });
 
     it("his session state should transition 'terminated'", () => {
       const spy = invitationStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)[0]).toEqual(SessionState.Terminated);
+      expect(spy.mock.calls[0][0]).toStrictEqual(SessionState.Terminated);
     });
   }
 
@@ -556,23 +558,23 @@ describe("API Session In-Dialog", () => {
   }
 
   function resetSpies(): void {
-    alice.transportReceiveSpy.calls.reset();
-    alice.transportSendSpy.calls.reset();
-    bob.transportReceiveSpy.calls.reset();
-    bob.transportSendSpy.calls.reset();
-    inviterStateSpy.calls.reset();
+    alice.transportReceiveSpy.mockClear();
+    alice.transportSendSpy.mockClear();
+    bob.transportReceiveSpy.mockClear();
+    bob.transportSendSpy.mockClear();
+    inviterStateSpy.mockClear();
     if (invitationStateSpy) {
-      invitationStateSpy.calls.reset();
+      invitationStateSpy.mockClear();
     }
-    inviterRequestDelegateMock.onAccept.calls.reset();
-    inviterRequestDelegateMock.onProgress.calls.reset();
-    inviterRequestDelegateMock.onRedirect.calls.reset();
-    inviterRequestDelegateMock.onReject.calls.reset();
-    inviterRequestDelegateMock.onTrying.calls.reset();
+    inviterRequestDelegateMock.onAccept.mockClear();
+    inviterRequestDelegateMock.onProgress.mockClear();
+    inviterRequestDelegateMock.onRedirect.mockClear();
+    inviterRequestDelegateMock.onReject.mockClear();
+    inviterRequestDelegateMock.onTrying.mockClear();
   }
 
   beforeEach(async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     alice = await makeUserFake("alice", "example.com", "Alice");
     bob = await makeUserFake("bob", "example.com", "Bob");
     connectUserFake(alice, bob);
@@ -584,7 +586,7 @@ describe("API Session In-Dialog", () => {
       .then(() => expect(alice.isShutdown()).toBe(true))
       .then(() => bob.userAgent.stop())
       .then(() => expect(bob.isShutdown()).toBe(true))
-      .then(() => jasmine.clock().uninstall());
+      .then(() => vi.useRealTimers());
   });
 
   describe("In Dialog...", () => {
@@ -634,31 +636,29 @@ describe("API Session In-Dialog", () => {
           it("her ua should send INVITE, ACK", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
           });
 
           it("her ua should receive 500 with Retry-After", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_500);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_RETRY_AFTER);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_500);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_RETRY_AFTER);
           });
 
           it("her signaling should be stable", () => {
             if (!inviter.dialog) {
-              fail("Session dialog undefined");
-              return;
+              expect.fail("Session dialog undefined");
             }
-            expect(inviter.dialog.signalingState).toEqual(SignalingState.Stable);
+            expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
           });
 
           it("his signaling should be have-local-offer", () => {
             if (!invitation.dialog) {
-              fail("Session dialog undefined");
-              return;
+              expect.fail("Session dialog undefined");
             }
-            expect(invitation.dialog.signalingState).toEqual(SignalingState.HaveLocalOffer);
+            expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.HaveLocalOffer);
           });
 
           it("her session state should be `established`", () => {
@@ -700,31 +700,29 @@ describe("API Session In-Dialog", () => {
           it("her ua should send INVITE, ACK", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
           });
 
           it("her ua should receive 500 with Retry-After", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_500);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_RETRY_AFTER);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_500);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_RETRY_AFTER);
           });
 
           it("her signaling should be stable", () => {
             if (!inviter.dialog) {
-              fail("Session dialog undefined");
-              return;
+              expect.fail("Session dialog undefined");
             }
-            expect(inviter.dialog.signalingState).toEqual(SignalingState.Stable);
+            expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
           });
 
           it("his signaling should be stable", () => {
             if (!invitation.dialog) {
-              fail("Session dialog undefined");
-              return;
+              expect.fail("Session dialog undefined");
             }
-            expect(invitation.dialog.signalingState).toEqual(SignalingState.Stable);
+            expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Stable);
           });
 
           it("her session state should be `established`", () => {
@@ -771,30 +769,28 @@ describe("API Session In-Dialog", () => {
           it("her ua should send INVITE, ACK", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
           });
 
           it("her ua should receive 200", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
           });
 
           it("her signaling should be stable", () => {
             if (!inviter.dialog) {
-              fail("Session dialog undefined");
-              return;
+              expect.fail("Session dialog undefined");
             }
-            expect(inviter.dialog.signalingState).toEqual(SignalingState.Stable);
+            expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
           });
 
           it("his signaling should be stable", () => {
             if (!invitation.dialog) {
-              fail("Session dialog undefined");
-              return;
+              expect.fail("Session dialog undefined");
             }
-            expect(invitation.dialog.signalingState).toEqual(SignalingState.Stable);
+            expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Stable);
           });
 
           it("her session state should be `established`", () => {
@@ -838,8 +834,8 @@ describe("API Session In-Dialog", () => {
               if (!sessionDescriptionHandler) {
                 throw new Error("Session description handler undefined");
               }
-              const sdh = sessionDescriptionHandler as jasmine.SpyObj<Required<SessionDescriptionHandler>>;
-              sdh.getDescription.and.callFake(() => Promise.reject(new Error("Failed to get description.")));
+              const sdh = sessionDescriptionHandler as Mocked<Required<SessionDescriptionHandler>>;
+              sdh.getDescription.mockImplementation(() => Promise.reject(new Error("Failed to get description.")));
               return session.invite().catch(() => {
                 return;
               });
@@ -852,18 +848,16 @@ describe("API Session In-Dialog", () => {
 
             it("her signaling should be stable", () => {
               if (!inviter.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(inviter.dialog.signalingState).toEqual(SignalingState.Stable);
+              expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
             });
 
             it("his signaling should be stable", () => {
               if (!invitation.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(invitation.dialog.signalingState).toEqual(SignalingState.Stable);
+              expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Stable);
             });
           });
         });
@@ -880,8 +874,8 @@ describe("API Session In-Dialog", () => {
             sessionDescriptionHandlerOptions: { constraints: {} }
           };
           let session: Session;
-          let herSdh: jasmine.SpyObj<Required<SessionDescriptionHandler>>;
-          let hisSdh: jasmine.SpyObj<Required<SessionDescriptionHandler>>;
+          let herSdh: Mocked<Required<SessionDescriptionHandler>>;
+          let hisSdh: Mocked<Required<SessionDescriptionHandler>>;
 
           function reinvite(from: Session, options: SessionInviteOptions = {}): Promise<string> {
             return new Promise((resolve) => {
@@ -905,17 +899,17 @@ describe("API Session In-Dialog", () => {
           }
 
           function expectUnchanged(): void {
-            expect(session.sessionDescriptionHandlerModifiersReInvite).toEqual([modifier]);
-            expect(session.sessionDescriptionHandlerOptionsReInvite).toEqual({ constraints: { audio: true } });
+            expect(session.sessionDescriptionHandlerModifiersReInvite).toStrictEqual([modifier]);
+            expect(session.sessionDescriptionHandlerOptionsReInvite).toStrictEqual({ constraints: { audio: true } });
             expect(session.state).toBe(SessionState.Established);
           }
 
           beforeEach(async () => {
             session = inviter;
-            herSdh = inviter.sessionDescriptionHandler as jasmine.SpyObj<Required<SessionDescriptionHandler>>;
-            hisSdh = invitation.sessionDescriptionHandler as jasmine.SpyObj<Required<SessionDescriptionHandler>>;
+            herSdh = inviter.sessionDescriptionHandler as Mocked<Required<SessionDescriptionHandler>>;
+            hisSdh = invitation.sessionDescriptionHandler as Mocked<Required<SessionDescriptionHandler>>;
             expect(await reinvite(session, before)).toBe("accepted");
-            herSdh.rollbackDescription.calls.reset();
+            herSdh.rollbackDescription.mockClear();
           });
 
           for (const withoutSdp of [false, true]) {
@@ -937,30 +931,30 @@ describe("API Session In-Dialog", () => {
                 bob.transport.receiveDropOnce();
                 const outcome = reinvite(session, { ...change, withoutSdp });
                 await bob.transport.waitReceived();
-                jasmine.clock().tick(32000);
+                vi.advanceTimersByTime(32000);
                 expect(await outcome).toBe("refused 408");
                 expectUnchanged();
                 expect(await reinvite(session, { withoutSdp })).toBe("accepted");
               });
 
               it("not sent as the ACK of the peer is outstanding", async () => {
-                alice.transportSendSpy.and.callFake(() => Promise.resolve()); // the 200 never arrives
+                alice.transportSendSpy.mockImplementation(() => Promise.resolve()); // the 200 never arrives
                 invitation.invite();
                 await alice.transport.waitReceived();
                 await microtasks();
-                expect(alice.transportSendSpy.calls.mostRecent().args).toEqual(SIP_200);
+                expect(alice.transportSendSpy.mock.lastCall).toStrictEqual(SIP_200);
                 expect(await reinvite(session, { ...change, withoutSdp })).toBe(
                   "There is an ongoing re-INVITE server transaction."
                 );
                 expectUnchanged();
                 expect(herSdh.rollbackDescription).toHaveBeenCalledTimes(withoutSdp ? 0 : 1);
-                alice.transportSendSpy.and.callThrough();
+                alice.transportSendSpy.mockReset(); // calls the original again
               });
             });
           }
 
           it("no offer, so nothing of its own to roll back", async () => {
-            herSdh.getDescription.and.returnValue(Promise.reject(new Error("No offer.")));
+            herSdh.getDescription.mockReturnValue(Promise.reject(new Error("No offer.")));
             expect(await reinvite(session, change)).toBe("No offer.");
             expectUnchanged();
             expect(herSdh.rollbackDescription).not.toHaveBeenCalled();
@@ -975,14 +969,14 @@ describe("API Session In-Dialog", () => {
           });
 
           it("refused, and a re-INVITE of the peer waits for the rollback", async () => {
-            let rolledBack = (): void => fail("No rollback.");
-            herSdh.rollbackDescription.and.returnValue(new Promise<void>((resolve) => (rolledBack = resolve)));
+            let rolledBack = (): void => expect.fail("No rollback.");
+            herSdh.rollbackDescription.mockReturnValue(new Promise<void>((resolve) => (rolledBack = resolve)));
             refuseOnce();
             const outcome = reinvite(session, change);
             await alice.transport.waitReceived(); // 488
-            herSdh.setDescription.calls.reset();
-            herSdh.setDescription.and.returnValue(Promise.resolve());
-            herSdh.getDescription.and.returnValue(
+            herSdh.setDescription.mockClear();
+            herSdh.setDescription.mockReturnValue(Promise.resolve());
+            herSdh.getDescription.mockReturnValue(
               Promise.resolve({ contentType: "application/sdp", body: "SDP ANSWER" })
             );
             const outcomeOfPeer = reinvite(invitation);
@@ -992,7 +986,7 @@ describe("API Session In-Dialog", () => {
             rolledBack();
             expect(await outcome).toBe("refused 488");
             expect(await outcomeOfPeer).toBe("accepted");
-            expect(herSdh.setDescription.calls.mostRecent().args[2]).toEqual([modifier]);
+            expect(herSdh.setDescription.mock.lastCall?.[2]).toStrictEqual([modifier]);
           });
 
           for (const isAnswered of [true, false]) {
@@ -1000,9 +994,9 @@ describe("API Session In-Dialog", () => {
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               (herSdh as any).getDescriptionHoldOnce = true;
               const outcome = reinvite(session, change);
-              let answer = (): void => fail("Not asked for an answer.");
-              herSdh.setDescription.and.returnValue(Promise.resolve());
-              herSdh.getDescription.and.returnValue(
+              let answer = (): void => expect.fail("Not asked for an answer.");
+              herSdh.setDescription.mockReturnValue(Promise.resolve());
+              herSdh.getDescription.mockReturnValue(
                 new Promise((resolve, reject) => {
                   answer = (): void =>
                     isAnswered
@@ -1017,7 +1011,7 @@ describe("API Session In-Dialog", () => {
               (herSdh as any).getDescriptionRelease();
               expect(await outcome).toBe("There is an ongoing re-INVITE server transaction.");
               expectUnchanged();
-              await expectAsync(session.invite()).toBeRejectedWithError(RequestPendingError);
+              await expect(session.invite()).rejects.toThrow(RequestPendingError);
               expect(herSdh.rollbackDescription).not.toHaveBeenCalled(); // it would roll back the offer of the peer
               answer();
               expect(await outcomeOfPeer).toBe(isAnswered ? "accepted" : "refused 488");
@@ -1053,32 +1047,30 @@ describe("API Session In-Dialog", () => {
             it("her ua should send INVITE, ACK, BYE", () => {
               const spy = alice.transportSendSpy;
               expect(spy).toHaveBeenCalledTimes(3);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
-              expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
+              expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
             });
 
             it("her ua should receive 200, 200", () => {
               const spy = alice.transportReceiveSpy;
               expect(spy).toHaveBeenCalledTimes(2);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
             });
 
             it("her signaling should be closed", () => {
               if (!inviter.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(inviter.dialog.signalingState).toEqual(SignalingState.Closed);
+              expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Closed);
             });
 
             it("his signaling should be closed", () => {
               if (!invitation.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(invitation.dialog.signalingState).toEqual(SignalingState.Closed);
+              expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Closed);
             });
           });
         });
@@ -1097,32 +1089,30 @@ describe("API Session In-Dialog", () => {
             it("her ua should send INVITE, ACK, BYE", () => {
               const spy = alice.transportSendSpy;
               expect(spy).toHaveBeenCalledTimes(3);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
-              expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
+              expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
             });
 
             it("her ua should receive 200, 200", () => {
               const spy = alice.transportReceiveSpy;
               expect(spy).toHaveBeenCalledTimes(2);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
             });
 
             it("her signaling should be closed", () => {
               if (!inviter.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(inviter.dialog.signalingState).toEqual(SignalingState.Closed);
+              expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Closed);
             });
 
             it("his signaling should be closed", () => {
               if (!invitation.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(invitation.dialog.signalingState).toEqual(SignalingState.Closed);
+              expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Closed);
             });
           });
         });
@@ -1141,32 +1131,30 @@ describe("API Session In-Dialog", () => {
             it("her ua should send INVITE, 200, ACK", () => {
               const spy = alice.transportSendSpy;
               expect(spy).toHaveBeenCalledTimes(3);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_200);
-              expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
+              expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
             });
 
             it("her ua should receive BYE, 488", () => {
               const spy = alice.transportReceiveSpy;
               expect(spy).toHaveBeenCalledTimes(2);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_BYE);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_488);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_BYE);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_488);
             });
 
             it("her signaling should be closed", () => {
               if (!inviter.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(inviter.dialog.signalingState).toEqual(SignalingState.Closed);
+              expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Closed);
             });
 
             it("his signaling should be closed", () => {
               if (!invitation.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(invitation.dialog.signalingState).toEqual(SignalingState.Closed);
+              expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Closed);
             });
           });
         });
@@ -1186,32 +1174,30 @@ describe("API Session In-Dialog", () => {
             it("her ua should send INVITE, 200, ACK", () => {
               const spy = alice.transportSendSpy;
               expect(spy).toHaveBeenCalledTimes(3);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_200);
-              expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
+              expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
             });
 
             it("her ua should receive 200, BYE", () => {
               const spy = alice.transportReceiveSpy;
               expect(spy).toHaveBeenCalledTimes(2);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
             });
 
             it("her signaling should be closed", () => {
               if (!inviter.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(inviter.dialog.signalingState).toEqual(SignalingState.Closed);
+              expect(inviter.dialog.signalingState).toStrictEqual(SignalingState.Closed);
             });
 
             it("his signaling should be closed", () => {
               if (!invitation.dialog) {
-                fail("Session dialog undefined");
-                return;
+                expect.fail("Session dialog undefined");
               }
-              expect(invitation.dialog.signalingState).toEqual(SignalingState.Closed);
+              expect(invitation.dialog.signalingState).toStrictEqual(SignalingState.Closed);
             });
           });
         });
@@ -1231,18 +1217,18 @@ describe("API Session In-Dialog", () => {
           it("her ua should send 202, INVITE, ACK, NOTIFY", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(4);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_202);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_INVITE);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(3)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_202);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_INVITE);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[3]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("her ua should receive REFER, 404, 200", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_REFER);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_404); // fake transport wired to Bob (not Carol, and thus the 404)
-            expect(spy.calls.argsFor(2)).toEqual(SIP_200); // response to the NOTIFY
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_REFER);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_404); // fake transport wired to Bob (not Carol, and thus the 404)
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_200); // response to the NOTIFY
           });
 
           it("her session state should be `established`", () => {
@@ -1276,18 +1262,18 @@ describe("API Session In-Dialog", () => {
           it("her ua should send 202, INVITE, ACK, NOTIFY", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(4);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_202);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_INVITE);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(3)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_202);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_INVITE);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[3]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("her ua should receive REFER, 404, 200", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_REFER);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_404); // fake transport wired to Bob (not Carol, and thus the 404)
-            expect(spy.calls.argsFor(2)).toEqual(SIP_200); // response to the NOTIFY
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_REFER);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_404); // fake transport wired to Bob (not Carol, and thus the 404)
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_200); // response to the NOTIFY
           });
 
           it("her session state should be `established`", () => {
@@ -1314,18 +1300,18 @@ describe("API Session In-Dialog", () => {
           it("his ua should send 202, INVITE, ACK, NOTIFY", () => {
             const spy = bob.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(4);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_202);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_INVITE);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(3)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_202);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_INVITE);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[3]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("his ua should receive REFER, 404, 200", () => {
             const spy = bob.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_REFER);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_404); // fake transport wired to Bob (not Carol, and thus the 404)
-            expect(spy.calls.argsFor(2)).toEqual(SIP_200); // response to the NOTIFY
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_REFER);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_404); // fake transport wired to Bob (not Carol, and thus the 404)
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_200); // response to the NOTIFY
           });
 
           it("her session state should be `established`", () => {
@@ -1359,18 +1345,18 @@ describe("API Session In-Dialog", () => {
           it("his ua should send 202, INVITE, ACK, NOTIFY", () => {
             const spy = bob.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(4);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_202);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_INVITE);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(3)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_202);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_INVITE);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[3]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("his ua should receive REFER, 404, 200", () => {
             const spy = bob.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_REFER);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_404); // fake transport wired to Bob (not Carol, and thus the 404)
-            expect(spy.calls.argsFor(2)).toEqual(SIP_200); // response to the NOTIFY
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_REFER);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_404); // fake transport wired to Bob (not Carol, and thus the 404)
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_200); // response to the NOTIFY
           });
 
           it("her session state should be `established`", () => {
@@ -1394,13 +1380,13 @@ describe("API Session In-Dialog", () => {
           it("her ua should send MESSAGE", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_MESSAGE);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_MESSAGE);
           });
 
           it("her ua should receive 200", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200); // response to the MESSAGE
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200); // response to the MESSAGE
           });
 
           it("her session state should be `established`", () => {
@@ -1426,13 +1412,13 @@ describe("API Session In-Dialog", () => {
           it("her ua should send MESSAGE", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_MESSAGE);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_MESSAGE);
           });
 
           it("her ua should receive 200", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200); // response to the MESSAGE
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200); // response to the MESSAGE
           });
 
           it("her session state should be `established`", () => {
@@ -1488,8 +1474,8 @@ describe("API Session In-Dialog", () => {
 
           function resetSpies3(): void {
             resetSpies();
-            carol.transportReceiveSpy.calls.reset();
-            carol.transportSendSpy.calls.reset();
+            carol.transportReceiveSpy.mockClear();
+            carol.transportSendSpy.mockClear();
           }
 
           beforeEach(async () => {
@@ -1525,15 +1511,15 @@ describe("API Session In-Dialog", () => {
             it("Carol ua should send INVITE, ACK", () => {
               const spy = carol.transportSendSpy;
               expect(spy).toHaveBeenCalledTimes(2);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
             });
 
             it("Carol ua should receive 100, 481", () => {
               const spy = carol.transportReceiveSpy;
               expect(spy).toHaveBeenCalledTimes(2);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_100);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_481);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_100);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_481);
             });
 
             it("Carol state should be `terminated`", () => {
@@ -1577,36 +1563,34 @@ describe("API Session In-Dialog", () => {
               it("Carol ua should send INVITE, ACK", () => {
                 const spy = carol.transportSendSpy;
                 expect(spy).toHaveBeenCalledTimes(3);
-                expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-                expect(spy.calls.argsFor(1)).toEqual(SIP_404); // To the BYE to Bob, we get a copy
-                expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
+                expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+                expect(spy.mock.calls[1]).toStrictEqual(SIP_404); // To the BYE to Bob, we get a copy
+                expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
               });
 
               it("Carol ua should receive 100, 180, 200", () => {
                 const spy = carol.transportReceiveSpy;
                 expect(spy).toHaveBeenCalledTimes(4);
-                expect(spy.calls.argsFor(0)).toEqual(SIP_100);
-                expect(spy.calls.argsFor(1)).toEqual(SIP_180);
-                expect(spy.calls.argsFor(2)).toEqual(SIP_200);
-                expect(spy.calls.argsFor(3)).toEqual(SIP_BYE); // This is to Bob, but we get a copy
+                expect(spy.mock.calls[0]).toStrictEqual(SIP_100);
+                expect(spy.mock.calls[1]).toStrictEqual(SIP_180);
+                expect(spy.mock.calls[2]).toStrictEqual(SIP_200);
+                expect(spy.mock.calls[3]).toStrictEqual(SIP_BYE); // This is to Bob, but we get a copy
               });
 
               it("Carol state should be established and stable", () => {
                 if (!replacesInviter.dialog) {
-                  fail("Session dialog undefined");
-                  return;
+                  expect.fail("Session dialog undefined");
                 }
                 expect(replacesInviter.state).toBe(SessionState.Established);
-                expect(replacesInviter.dialog.signalingState).toEqual(SignalingState.Stable);
+                expect(replacesInviter.dialog.signalingState).toStrictEqual(SignalingState.Stable);
               });
 
               it("Alice state to be established and stable", () => {
                 if (!replacesInvitation.dialog) {
-                  fail("Session dialog undefined");
-                  return;
+                  expect.fail("Session dialog undefined");
                 }
                 expect(replacesInvitation.state).toBe(SessionState.Established);
-                expect(replacesInvitation.dialog.signalingState).toEqual(SignalingState.Stable);
+                expect(replacesInvitation.dialog.signalingState).toStrictEqual(SignalingState.Stable);
               });
 
               it("Alice to Bob state should be terminated", () => {

@@ -1,5 +1,5 @@
 import { TransportFake } from "./transport-fake.js";
-import { UserFake } from "./user-fake.js";
+import { UserFake } from "../user-fake.js";
 
 /** What identifies a call. The switch has the same place in it whether it called the phone or was called. */
 export interface SwitchCall {
@@ -60,7 +60,7 @@ export class SwitchFake {
   private cseq = 0;
   private uri = "sip:1000@switch.example.com";
 
-  constructor(private phone: UserFake) {
+  constructor(private phone: Pick<UserFake, "transport" | "uri" | "userAgent">) {
     const transport = new TransportFake(phone.userAgent.getLogger("SwitchFake"));
     transport.onMessage = (message): void => this.receive(message);
     phone.transport.addPeer(transport);

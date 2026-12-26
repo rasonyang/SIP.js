@@ -1,6 +1,7 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Invitation, SessionDescriptionHandler, SessionState } from "../../../lib/index.js";
 import { header, settle, SwitchCall, SwitchFake } from "../../support/api/switch-fake.js";
-import { makeUserFake, UserFake } from "../../support/api/user-fake.js";
+import { makeUserFake, UserFake } from "../../support/user-fake.js";
 
 /** Raw SIP messages to a whole user agent, see https://github.com/rasonyang/SIP.js/issues/12. */
 describe("a NOTIFY in the dialog of an incoming call", () => {
@@ -79,30 +80,30 @@ describe("a NOTIFY in the dialog of an incoming call", () => {
 
       ["presence", "refer", "message-summary;id=1"].forEach((event) => {
         it(`is accepted with Event: ${event}, the application is not told, and the call can be answered`, async () => {
-          expect(await notify(event)).toEqual([200]);
-          expect(events).toEqual([]);
+          expect(await notify(event)).toStrictEqual([200]);
+          expect(events).toStrictEqual([]);
           expect(invitation.state).toBe(state);
-          expect(peer.statusCodes(invite)).toEqual([100, 180]);
+          expect(peer.statusCodes(invite)).toStrictEqual([100, 180]);
           await finish();
-          expect(peer.statusCodes(invite)).toEqual([100, 180, 200]);
+          expect(peer.statusCodes(invite)).toStrictEqual([100, 180, 200]);
           expect(invitation.state).toBe(SessionState.Established);
         });
       });
 
       it("is accepted if the application has no delegate", async () => {
         invitation.delegate = undefined;
-        expect(await notify("presence")).toEqual([200]);
+        expect(await notify("presence")).toStrictEqual([200]);
       });
 
       it("control: is given to the application with Event: talk and hold", async () => {
-        expect(await notify("talk")).toEqual([200]);
-        expect(await notify("hold")).toEqual([200]);
-        expect(events).toEqual(["talk", "hold"]);
+        expect(await notify("talk")).toStrictEqual([200]);
+        expect(await notify("hold")).toStrictEqual([200]);
+        expect(events).toStrictEqual(["talk", "hold"]);
       });
 
       it("control: is refused with 489 without an Event header", async () => {
-        expect(await notify(undefined)).toEqual([489]);
-        expect(events).toEqual([]);
+        expect(await notify(undefined)).toStrictEqual([489]);
+        expect(events).toStrictEqual([]);
       });
     });
   });
@@ -113,14 +114,14 @@ describe("a NOTIFY in the dialog of an incoming call", () => {
     const progress = invitation.progress();
     call = await peer.ringing(invite);
     expect(invitation.state).toBe(SessionState.Initial);
-    expect(await notify("presence")).toEqual([200]);
+    expect(await notify("presence")).toStrictEqual([200]);
 
     const reliable = peer.received.filter((message) => header(message, "RSeq"))[0];
     peer.request(call, "PRACK", { headers: [`RAck: ${header(reliable, "RSeq")} ${header(invite, "CSeq")}`] });
     await progress;
     expect(invitation.state).toBe(SessionState.Initial);
-    expect(await notify("presence")).toEqual([200]);
-    expect(events).toEqual([]);
+    expect(await notify("presence")).toStrictEqual([200]);
+    expect(events).toStrictEqual([]);
   });
 
   it("is accepted while the answer waits for the PRACK", async () => {
@@ -131,8 +132,8 @@ describe("a NOTIFY in the dialog of an incoming call", () => {
     const accepted = invitation.accept();
     await settle();
     expect(invitation.state).toBe(SessionState.Establishing);
-    expect(await notify("presence")).toEqual([200]);
-    expect(events).toEqual([]);
+    expect(await notify("presence")).toStrictEqual([200]);
+    expect(events).toStrictEqual([]);
 
     const reliable = peer.received.filter((message) => header(message, "RSeq"))[0];
     peer.request(call, "PRACK", { headers: [`RAck: ${header(reliable, "RSeq")} ${header(invite, "CSeq")}`] });
@@ -145,8 +146,8 @@ describe("a NOTIFY in the dialog of an incoming call", () => {
     await invitation.accept();
     await settle();
     expect(invitation.state).toBe(SessionState.Established);
-    expect(await notify("presence")).toEqual([200]);
-    expect(events).toEqual(["presence"]);
+    expect(await notify("presence")).toStrictEqual([200]);
+    expect(events).toStrictEqual(["presence"]);
   });
 
   // The dialog is still there until the peer has acknowledged the final response, which it does not do here.
@@ -156,9 +157,9 @@ describe("a NOTIFY in the dialog of an incoming call", () => {
       await end();
       await settle();
       expect(invitation.state).toBe(SessionState.Terminated);
-      expect(await notify("presence")).toEqual([]);
-      expect(await notify("talk")).toEqual([]);
+      expect(await notify("presence")).toStrictEqual([]);
+      expect(await notify("talk")).toStrictEqual([]);
     }
-    expect(events).toEqual([]);
+    expect(events).toStrictEqual([]);
   });
 });

@@ -1,5 +1,6 @@
-import { connectUserFake, makeUserFake, UserFake } from "../../support/api/user-fake.js";
-import { soon } from "../../support/api/utils.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connectUserFake, makeUserFake, UserFake } from "../../support/user-fake.js";
+import { soon } from "../../support/core/utils.js";
 
 /**
  * TODO:
@@ -11,7 +12,7 @@ describe("API Publication", () => {
   let bob: UserFake;
 
   beforeEach(async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     alice = await makeUserFake("alice", "example.com", "Alice");
     bob = await makeUserFake("bob", "example.com", "Bob");
     connectUserFake(alice, bob);
@@ -23,7 +24,7 @@ describe("API Publication", () => {
       .then(() => expect(alice.isShutdown()).toBe(true))
       .then(() => bob.userAgent.stop())
       .then(() => expect(bob.isShutdown()).toBe(true))
-      .then(() => jasmine.clock().uninstall());
+      .then(() => vi.useRealTimers());
   });
 
   describe("Alice exists", () => {

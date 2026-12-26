@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Registerer,
   RegistererRegisterOptions,
@@ -5,17 +6,17 @@ import {
   RegistererUnregisterOptions
 } from "../../../lib/api/index.js";
 import { Timers } from "../../../lib/core/index.js";
-import { EmitterSpy, makeEmitterSpy } from "../../support/api/emitter-spy.js";
+import { EmitterSpy, makeEmitterSpy } from "../../support/emitter-spy.js";
 import { TransportFake } from "../../support/api/transport-fake.js";
-import { connectUserFake, makeUserFake, UserFake } from "../../support/api/user-fake.js";
-import { soon } from "../../support/api/utils.js";
+import { connectUserFake, makeUserFake, UserFake } from "../../support/user-fake.js";
+import { soon } from "../../support/core/utils.js";
 
-const SIP_REGISTER = [jasmine.stringMatching(/^REGISTER/)];
+const SIP_REGISTER = [expect.stringMatching(/^REGISTER/)];
 
-const SIP_200 = [jasmine.stringMatching(/^SIP\/2.0 200/)];
-const SIP_423 = [jasmine.stringMatching(/^SIP\/2.0 423/)];
-const SIP_500 = [jasmine.stringMatching(/^SIP\/2.0 500/)];
-const SIP_503 = [jasmine.stringMatching(/^SIP\/2.0 503/)];
+const SIP_200 = [expect.stringMatching(/^SIP\/2.0 200/)];
+const SIP_423 = [expect.stringMatching(/^SIP\/2.0 423/)];
+const SIP_500 = [expect.stringMatching(/^SIP\/2.0 500/)];
+const SIP_503 = [expect.stringMatching(/^SIP\/2.0 503/)];
 
 /**
  * Registration Integration Tests
@@ -28,13 +29,13 @@ describe("API Registration", () => {
   let registererStateSpy: EmitterSpy<RegistererState>;
 
   function resetSpies(): void {
-    alice.transportReceiveSpy.calls.reset();
-    alice.transportSendSpy.calls.reset();
-    registererStateSpy.calls.reset();
+    alice.transportReceiveSpy.mockClear();
+    alice.transportSendSpy.mockClear();
+    registererStateSpy.mockClear();
   }
 
   beforeEach(async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     alice = await makeUserFake("alice", "example.com", "Alice");
     registrar = await makeUserFake(undefined, "example.com", "Registrar");
     connectUserFake(alice, registrar);
@@ -46,7 +47,7 @@ describe("API Registration", () => {
       .then(() => expect(alice.isShutdown()).toBe(true))
       .then(() => registrar.userAgent.stop())
       .then(() => expect(registrar.isShutdown()).toBe(true))
-      .then(() => jasmine.clock().uninstall());
+      .then(() => vi.useRealTimers());
   });
 
   describe("Alice constructs a new Registerer", () => {
@@ -78,7 +79,7 @@ describe("API Registration", () => {
       it("her registerer state should transition 'terminated'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Terminated]);
       });
 
       it("her registerer should throw if register called", () => {
@@ -104,7 +105,7 @@ describe("API Registration", () => {
       it("her registerer state should transition 'terminated'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Terminated]);
       });
     });
 
@@ -119,7 +120,7 @@ describe("API Registration", () => {
             const contact = request.message.parseHeader("contact");
             expect(contact).toBeDefined();
             const expires = contact.getParam("expires");
-            expect(expires).toEqual("0");
+            expect(expires).toStrictEqual("0");
             request.accept();
           }
         };
@@ -137,20 +138,20 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-        expect(statusCode).toEqual(200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(statusCode).toStrictEqual(200);
       });
 
       it("her registerer state should transition 'unregistered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
       });
 
       describe("Alice dispose()", () => {
@@ -166,21 +167,21 @@ describe("API Registration", () => {
         it("her registerer state should transition 'terminated'", () => {
           const spy = registererStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([RegistererState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Terminated]);
         });
       });
     });
 
     // TODO: Parser doesn't handle '*' currently
-    xdescribe("Alice unregister() ALL", () => {
+    describe.skip("Alice unregister() ALL", () => {
       beforeEach(async () => {
         resetSpies();
         registrar.userAgent.delegate = {
           onRegisterRequest: (request): void => {
             const contact = request.message.parseHeader("contact");
-            expect(contact).toEqual("*");
+            expect(contact).toStrictEqual("*");
             const expires = request.message.parseHeader("expires");
-            expect(expires).toEqual("0");
+            expect(expires).toStrictEqual("0");
             request.accept();
           }
         };
@@ -193,19 +194,19 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
       });
 
       it("her registerer state should transition 'unregistered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
       });
     });
 
@@ -225,13 +226,13 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
       });
     });
 
@@ -256,13 +257,13 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
       });
 
       it("her second unregister() should throw an error", () => {
@@ -300,14 +301,14 @@ describe("API Registration", () => {
       it("her ua should send REGISTER and receive a 503 (faked)", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
-        expect(statusCode).toEqual(503);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
+        expect(statusCode).toStrictEqual(503);
       });
 
       it("her registerer state should transition 'unregistered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
       });
     });
 
@@ -337,15 +338,15 @@ describe("API Registration", () => {
         await soon(Timers.TIMER_F + 1);
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
-        expect(statusCode).toEqual(408);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
+        expect(statusCode).toStrictEqual(408);
       });
 
       it("her registerer state should transition 'unregistered'", async () => {
         await soon(Timers.TIMER_F + 1);
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
       });
     });
 
@@ -384,20 +385,20 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-        expect(statusCode).toEqual(200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(statusCode).toStrictEqual(200);
       });
 
       it("her registerer state should transition 'registered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Registered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Registered]);
       });
 
       describe("Alice dispose()", () => {
@@ -410,20 +411,20 @@ describe("API Registration", () => {
         it("her ua should send REGISTER", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
         });
 
         it("her ua should receive 200", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
         });
 
         it("her registerer state should transition 'unregistered', 'terminated'", () => {
           const spy = registererStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
-          expect(spy.calls.argsFor(1)).toEqual([RegistererState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
+          expect(spy.mock.calls[1]).toStrictEqual([RegistererState.Terminated]);
         });
       });
 
@@ -435,7 +436,7 @@ describe("API Registration", () => {
               const contact = request.message.parseHeader("contact");
               expect(contact).toBeDefined();
               cseq++;
-              expect(request.message.cseq).toEqual(cseq);
+              expect(request.message.cseq).toStrictEqual(cseq);
               expires = contact.getParam("expires");
               expect(expires).toBeDefined();
               request.accept({
@@ -451,13 +452,13 @@ describe("API Registration", () => {
         it("her ua should send REGISTER", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
         });
 
         it("her ua should receive 200", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
         });
 
         it("her registerer state should not change", () => {
@@ -474,7 +475,7 @@ describe("API Registration", () => {
               const contact = request.message.parseHeader("contact");
               expect(contact).toBeDefined();
               expires = contact.getParam("expires");
-              expect(expires).toEqual("0");
+              expect(expires).toStrictEqual("0");
               request.accept({
                 extraHeaders: [`Contact: ${contact}`],
                 statusCode: 200
@@ -488,19 +489,19 @@ describe("API Registration", () => {
         it("her ua should send REGISTER", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
         });
 
         it("her ua should receive 200", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
         });
 
         it("her registerer state should transition 'unregistered'", () => {
           const spy = registererStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+          expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
         });
       });
 
@@ -512,7 +513,7 @@ describe("API Registration", () => {
               const contact = request.message.parseHeader("contact");
               expect(contact).toBeDefined();
               cseq++;
-              expect(request.message.cseq).toEqual(cseq);
+              expect(request.message.cseq).toStrictEqual(cseq);
               request.accept({
                 extraHeaders: [`Contact: ${contact}`],
                 statusCode: 200
@@ -525,13 +526,13 @@ describe("API Registration", () => {
         it("her ua should send REGISTER", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
         });
 
         it("her ua should receive 200", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
         });
 
         it("her registerer state should not change", () => {
@@ -570,23 +571,23 @@ describe("API Registration", () => {
       it("her ua should send REGISTER, REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 200, 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
       });
 
       it("her registerer state should transition 'registered', 'unregistered', 'terminated'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(3);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Registered]);
-        expect(spy.calls.argsFor(1)).toEqual([RegistererState.Unregistered]);
-        expect(spy.calls.argsFor(2)).toEqual([RegistererState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Registered]);
+        expect(spy.mock.calls[1]).toStrictEqual([RegistererState.Unregistered]);
+        expect(spy.mock.calls[2]).toStrictEqual([RegistererState.Terminated]);
       });
     });
 
@@ -616,19 +617,19 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
       });
 
       it("her registerer state should transition 'registered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Registered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Registered]);
       });
 
       it("her second register() should throw an error", () => {
@@ -666,14 +667,14 @@ describe("API Registration", () => {
       it("her ua should send REGISTER and receive a 503 (faked)", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
-        expect(statusCode).toEqual(503);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
+        expect(statusCode).toStrictEqual(503);
       });
 
       it("her registerer state should transition 'unregistered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
       });
     });
 
@@ -703,15 +704,15 @@ describe("API Registration", () => {
         await soon(Timers.TIMER_F + 1);
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
-        expect(statusCode).toEqual(408);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
+        expect(statusCode).toStrictEqual(408);
       });
 
       it("her registerer state should transition 'unregistered'", async () => {
         await soon(Timers.TIMER_F + 1);
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
       });
     });
 
@@ -730,13 +731,13 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her registerer state should transition 'unregistered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
       });
     });
 
@@ -759,7 +760,7 @@ describe("API Registration", () => {
               const contact = request.message.parseHeader("contact");
               expect(contact).toBeDefined();
               const expires = contact.getParam("expires");
-              expect(expires).toEqual(`${minExpires}`);
+              expect(expires).toStrictEqual(`${minExpires}`);
               request.accept({
                 extraHeaders: [`Contact: ${contact}`],
                 statusCode: 200
@@ -782,21 +783,21 @@ describe("API Registration", () => {
       it("her ua should send REGISTER, REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 423, 200", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_423);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_423);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
       });
 
       it("her registerer state should transition 'registered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Registered]);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Registered]);
       });
     });
 
@@ -826,28 +827,28 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 500", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_500);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_500);
       });
 
       it("her registerer state should transition 'unregistered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
-        expect(registerer.retryAfter).toEqual(undefined);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
+        expect(registerer.retryAfter).toStrictEqual(undefined);
       });
 
       it("her registerer retry after should have been set on state transition", () => {
-        expect(retryAfterReceived).toEqual(retryAfter);
+        expect(retryAfterReceived).toStrictEqual(retryAfter);
       });
 
       it("her registerer retry after should be `undefined'", () => {
-        expect(registerer.retryAfter).toEqual(undefined);
+        expect(registerer.retryAfter).toStrictEqual(undefined);
       });
     });
 
@@ -877,28 +878,28 @@ describe("API Registration", () => {
       it("her ua should send REGISTER", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 503", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_503);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_503);
       });
 
       it("her registerer state should transition 'unregistered'", () => {
         const spy = registererStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
-        expect(registerer.retryAfter).toEqual(undefined);
+        expect(spy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
+        expect(registerer.retryAfter).toStrictEqual(undefined);
       });
 
       it("her registerer retry after should have been set on state transition", () => {
-        expect(retryAfterReceived).toEqual(retryAfter);
+        expect(retryAfterReceived).toStrictEqual(retryAfter);
       });
 
       it("her registerer retry after should be `undefined'", () => {
-        expect(registerer.retryAfter).toEqual(undefined);
+        expect(registerer.retryAfter).toStrictEqual(undefined);
       });
     });
   });

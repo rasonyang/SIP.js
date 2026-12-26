@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 /* eslint-disable @typescript-eslint/unbound-method */
 /* eslint-disable @typescript-eslint/no-use-before-define */
 import {
@@ -16,23 +17,23 @@ import {
   SignalingState,
   Timers
 } from "../../../lib/core/index.js";
-import { EmitterSpy, makeEmitterSpy } from "../../support/api/emitter-spy.js";
+import { EmitterSpy, makeEmitterSpy } from "../../support/emitter-spy.js";
 import { TransportFake } from "../../support/api/transport-fake.js";
-import { connectUserFake, makeUserFake, UserFake } from "../../support/api/user-fake.js";
-import { soon } from "../../support/api/utils.js";
+import { connectUserFake, makeUserFake, UserFake } from "../../support/user-fake.js";
+import { soon } from "../../support/core/utils.js";
 
-const SIP_ACK = [jasmine.stringMatching(/^ACK/)];
-const SIP_BYE = [jasmine.stringMatching(/^BYE/)];
-const SIP_CANCEL = [jasmine.stringMatching(/^CANCEL/)];
-const SIP_INVITE = [jasmine.stringMatching(/^INVITE/)];
-const SIP_PRACK = [jasmine.stringMatching(/^PRACK/)];
-const SIP_100 = [jasmine.stringMatching(/^SIP\/2.0 100/)];
-const SIP_180 = [jasmine.stringMatching(/^SIP\/2.0 180/)];
-const SIP_183 = [jasmine.stringMatching(/^SIP\/2.0 183/)];
-const SIP_200 = [jasmine.stringMatching(/^SIP\/2.0 200/)];
-const SIP_480 = [jasmine.stringMatching(/^SIP\/2.0 480/)];
-const SIP_481 = [jasmine.stringMatching(/^SIP\/2.0 481/)];
-const SIP_487 = [jasmine.stringMatching(/^SIP\/2.0 487/)];
+const SIP_ACK = [expect.stringMatching(/^ACK/)];
+const SIP_BYE = [expect.stringMatching(/^BYE/)];
+const SIP_CANCEL = [expect.stringMatching(/^CANCEL/)];
+const SIP_INVITE = [expect.stringMatching(/^INVITE/)];
+const SIP_PRACK = [expect.stringMatching(/^PRACK/)];
+const SIP_100 = [expect.stringMatching(/^SIP\/2.0 100/)];
+const SIP_180 = [expect.stringMatching(/^SIP\/2.0 180/)];
+const SIP_183 = [expect.stringMatching(/^SIP\/2.0 183/)];
+const SIP_200 = [expect.stringMatching(/^SIP\/2.0 200/)];
+const SIP_480 = [expect.stringMatching(/^SIP\/2.0 480/)];
+const SIP_481 = [expect.stringMatching(/^SIP\/2.0 481/)];
+const SIP_487 = [expect.stringMatching(/^SIP\/2.0 487/)];
 
 function terminate(invitation: Invitation): Promise<void> {
   const session = invitation;
@@ -64,15 +65,15 @@ describe("API Session", () => {
   let invitation: Invitation;
   let invitationStateSpy: EmitterSpy<SessionState>;
 
-  const invitationDelegateMock = jasmine.createSpyObj<Required<SessionDelegate>>("SessionDelegate", [
-    "onAck",
-    "onCancel"
-  ]);
+  const invitationDelegateMock = { onAck: vi.fn(), onCancel: vi.fn() } as unknown as Mocked<Required<SessionDelegate>>;
 
-  const inviterRequestDelegateMock = jasmine.createSpyObj<Required<OutgoingRequestDelegate>>(
-    "OutgoingRequestDelegate",
-    ["onAccept", "onProgress", "onRedirect", "onReject", "onTrying"]
-  );
+  const inviterRequestDelegateMock = {
+    onAccept: vi.fn(),
+    onProgress: vi.fn(),
+    onRedirect: vi.fn(),
+    onReject: vi.fn(),
+    onTrying: vi.fn()
+  } as unknown as Mocked<Required<OutgoingRequestDelegate>>;
 
   function bobAccept(): void {
     beforeEach(async () => {
@@ -84,13 +85,13 @@ describe("API Session", () => {
     it("her ua should send ACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_ACK);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_ACK);
     });
 
     it("her ua should receive 200", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_200);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_200);
     });
 
     it("her request delegate should onAccept", () => {
@@ -105,14 +106,14 @@ describe("API Session", () => {
     it("her session state should transition 'established'", () => {
       const spy = inviterStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Established]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Established]);
     });
 
     it("his session state should transition 'establishing', 'established'", () => {
       const spy = invitationStateSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-      expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+      expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
     });
 
     it("her dialog should be 'confirmed' and 'stable'", () => {
@@ -150,13 +151,13 @@ describe("API Session", () => {
     it("her ua should send ACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_ACK);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_ACK);
     });
 
     it("her ua should receive 200", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_200);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_200);
     });
 
     it("her request delegate should onAccept", () => {
@@ -171,14 +172,14 @@ describe("API Session", () => {
     it("her session state should transition 'established'", () => {
       const spy = inviterStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Established]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Established]);
     });
 
     it("his session state should transition 'establishing', 'established'", () => {
       const spy = invitationStateSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-      expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+      expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
     });
 
     it("his session delegate onAck", () => {
@@ -215,7 +216,7 @@ describe("API Session", () => {
     beforeEach(async () => {
       resetSpies();
       if (dropAcks) {
-        bob.transportReceiveSpy.and.returnValue(Promise.resolve()); // drop messages
+        bob.transportReceiveSpy.mockReturnValue(Promise.resolve()); // drop messages
       }
       invitation.accept();
       await bob.transport.waitSent(); // wait till 2xx sent
@@ -234,49 +235,49 @@ describe("API Session", () => {
       it("her ua should send ACK (11x), 200", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(12);
-        expect(spy.calls.all()[0].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[1].args).toEqual(SIP_ACK); // ACK retransmissions that get dropped
-        expect(spy.calls.all()[2].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[3].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[4].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[5].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[6].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[7].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[8].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[9].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[10].args).toEqual(SIP_ACK);
-        expect(spy.calls.all()[11].args).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK); // ACK retransmissions that get dropped
+        expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[3]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[4]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[5]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[6]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[7]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[8]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[9]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[10]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[11]).toStrictEqual(SIP_200);
       });
 
       it("her ua should receive 200 (11x), BYE", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(12);
-        expect(spy.calls.all()[0].args).toEqual(SIP_200);
-        expect(spy.calls.all()[1].args).toEqual(SIP_200); // 200 retransmissions
-        expect(spy.calls.all()[2].args).toEqual(SIP_200);
-        expect(spy.calls.all()[3].args).toEqual(SIP_200);
-        expect(spy.calls.all()[4].args).toEqual(SIP_200);
-        expect(spy.calls.all()[5].args).toEqual(SIP_200);
-        expect(spy.calls.all()[6].args).toEqual(SIP_200);
-        expect(spy.calls.all()[7].args).toEqual(SIP_200);
-        expect(spy.calls.all()[8].args).toEqual(SIP_200);
-        expect(spy.calls.all()[9].args).toEqual(SIP_200);
-        expect(spy.calls.all()[10].args).toEqual(SIP_200);
-        expect(spy.calls.all()[11].args).toEqual(SIP_BYE);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_200); // 200 retransmissions
+        expect(spy.mock.calls[2]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[3]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[4]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[5]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[6]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[7]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[8]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[9]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[10]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[11]).toStrictEqual(SIP_BYE);
       });
     } else {
       it("her ua should send ACK, 200", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_ACK);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
       });
 
       it("her ua should receive 200, BYE", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
       });
 
       it("her request delegate should onAccept", () => {
@@ -292,17 +293,17 @@ describe("API Session", () => {
     it("her session state should transition 'established', 'terminated'", () => {
       const spy = inviterStateSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Established]);
-      expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Established]);
+      expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
     });
 
     it("his session state should transition 'establishing', 'established', 'terminating', 'terminated'", () => {
       const spy = invitationStateSpy;
       expect(spy).toHaveBeenCalledTimes(4);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-      expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-      expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminating]);
-      expect(spy.calls.argsFor(3)).toEqual([SessionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+      expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+      expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminating]);
+      expect(spy.mock.calls[3]).toStrictEqual([SessionState.Terminated]);
     });
 
     it("his session delegate nothing", () => {
@@ -321,7 +322,7 @@ describe("API Session", () => {
     it("her ua should receive 180", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_180);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_180);
     });
 
     it("her request delegate onProgress", () => {
@@ -343,7 +344,7 @@ describe("API Session", () => {
     it("her ua should receive 183", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_183);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_183);
     });
 
     it("her request delegate onProgress", () => {
@@ -366,8 +367,8 @@ describe("API Session", () => {
     it("her ua should receive 180, 180", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_180);
-      expect(spy.calls.argsFor(1)).toEqual(SIP_180);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_180);
+      expect(spy.mock.calls[1]).toStrictEqual(SIP_180);
     });
 
     it("her request delegate onProgress, onProgress", () => {
@@ -391,14 +392,14 @@ describe("API Session", () => {
     it("her ua should receive 183", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_183);
-      expect(spy.calls.argsFor(1)).toEqual(SIP_200); // PRACK
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_183);
+      expect(spy.mock.calls[1]).toStrictEqual(SIP_200); // PRACK
     });
 
     it("her ua should send PRACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_PRACK);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_PRACK);
     });
 
     it("her request delegate onProgress", () => {
@@ -423,14 +424,14 @@ describe("API Session", () => {
     it("her ua should receive 183", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_183);
-      expect(spy.calls.argsFor(1)).toEqual(SIP_200); // PRACK
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_183);
+      expect(spy.mock.calls[1]).toStrictEqual(SIP_200); // PRACK
     });
 
     it("her ua should send PRACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_PRACK);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_PRACK);
     });
 
     it("her request delegate onProgress", () => {
@@ -453,13 +454,13 @@ describe("API Session", () => {
     it("her ua should send ACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_ACK);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_ACK);
     });
 
     it("her ua should receive 480", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_480);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_480);
     });
 
     it("her request delegate onReject", () => {
@@ -474,13 +475,13 @@ describe("API Session", () => {
     it("her session state should transition 'terminated'", () => {
       const spy = inviterStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
     });
 
     it("his session state should transition 'terminated'", () => {
       const spy = invitationStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
     });
 
     it("his session delegate nothing", () => {
@@ -506,13 +507,13 @@ describe("API Session", () => {
     it("her ua should send ACK", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_ACK);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_ACK);
     });
 
     it("her ua should receive 480", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.mostRecent().args).toEqual(SIP_480);
+      expect(spy.mock.lastCall).toStrictEqual(SIP_480);
     });
 
     it("her request delegate onReject", () => {
@@ -527,13 +528,13 @@ describe("API Session", () => {
     it("her session state should transition 'terminated'", () => {
       const spy = inviterStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
     });
 
     it("his session state should transition 'terminated'", () => {
       const spy = invitationStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
     });
 
     it("his session delegate nothing", () => {
@@ -558,37 +559,37 @@ describe("API Session", () => {
       it("her ua should send 200", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_200);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_200);
       });
 
       it("her ua should receive BYE", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_BYE);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_BYE);
       });
 
       it("her session state should transition 'terminated'", () => {
         const spy = inviterStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
       });
 
       it("his session state should transition 'terminated'", () => {
         const spy = invitationStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
       });
     } else {
       it("her ua should send ACK", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_ACK);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_ACK);
       });
 
       it("her ua should receive 480", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_480);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_480);
       });
 
       it("her request delegate onReject", () => {
@@ -603,13 +604,13 @@ describe("API Session", () => {
       it("her session state should transition 'terminated'", () => {
         const spy = inviterStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
       });
 
       it("his session state should transition 'terminated'", () => {
         const spy = invitationStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
       });
     }
   }
@@ -631,25 +632,25 @@ describe("API Session", () => {
       it("her ua should send 200", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_200);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_200);
       });
 
       it("her ua should receive BYE", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_BYE);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_BYE);
       });
 
       it("her session state should transition 'terminated'", () => {
         const spy = inviterStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
       });
 
       it("his session state should transition 'terminated'", () => {
         const spy = invitationStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
       });
 
       it("her second terminate() threw an error", () => {
@@ -659,13 +660,13 @@ describe("API Session", () => {
       it("her ua should send ACK", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_ACK);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_ACK);
       });
 
       it("her ua should receive 480", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_480);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_480);
       });
 
       it("her request delegate onReject", () => {
@@ -680,13 +681,13 @@ describe("API Session", () => {
       it("her session state should transition 'terminated'", () => {
         const spy = inviterStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
       });
 
       it("his session state should transition 'terminated'", () => {
         const spy = invitationStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
       });
 
       it("her second terminate() threw an error", () => {
@@ -721,18 +722,18 @@ describe("API Session", () => {
         it("her ua should send INVITE, CANCEL, ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_CANCEL);
-          expect(spy.calls.argsFor(2)).toEqual(SIP_ACK);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_CANCEL);
+          expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK);
         });
 
         it("her ua should receive 100, 180, 200, 487", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(4);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_100);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_180);
-          expect(spy.calls.argsFor(2)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(3)).toEqual(SIP_487);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_100);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_180);
+          expect(spy.mock.calls[2]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[3]).toStrictEqual(SIP_487);
         });
       } else {
         it("her ua should send nothing", () => {
@@ -744,16 +745,16 @@ describe("API Session", () => {
         it("her session state should transition 'establishing', 'terminating', 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminating]);
-          expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminating]);
+          expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
         });
       } else {
         it("her session state should transition 'terminating', 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminating]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminating]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
       }
     });
@@ -778,7 +779,7 @@ describe("API Session", () => {
       it("her ua should send INVITE", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
       });
 
       it("her request delegate onReject", () => {
@@ -792,21 +793,21 @@ describe("API Session", () => {
 
       it("her request delegate onReject should receive a 503 (faked)", () => {
         const spy = inviterRequestDelegateMock;
-        expect(spy.onReject.calls.argsFor(0)[0].message.statusCode).toEqual(503);
+        expect(spy.onReject.mock.calls[0][0].message.statusCode).toStrictEqual(503);
       });
 
       it("her session state should transition 'establishing', 'terminated'", () => {
         const spy = inviterStateSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-        expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+        expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
       });
     });
 
     describe("Alice invite(), no response - Request Timeout", () => {
       beforeEach(async () => {
         resetSpies();
-        bob.transportReceiveSpy.and.returnValue(Promise.resolve()); // drop messages
+        bob.transportReceiveSpy.mockReturnValue(Promise.resolve()); // drop messages
         inviter.invite({ requestDelegate: inviterRequestDelegateMock });
         await alice.transport.waitSent();
         await soon(Timers.TIMER_B);
@@ -815,7 +816,7 @@ describe("API Session", () => {
       it("her ua should send INVITE", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
       });
 
       it("her request delegate onReject", () => {
@@ -829,14 +830,14 @@ describe("API Session", () => {
 
       it("her request delegate onReject should receive a 408 (faked)", () => {
         const spy = inviterRequestDelegateMock;
-        expect(spy.onReject.calls.argsFor(0)[0].message.statusCode).toEqual(408);
+        expect(spy.onReject.mock.calls[0][0].message.statusCode).toStrictEqual(408);
       });
 
       it("her session state should transition 'establishing', 'terminated'", () => {
         const spy = inviterStateSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-        expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+        expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
       });
     });
 
@@ -851,13 +852,13 @@ describe("API Session", () => {
       it("her ua should send INVITE", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_INVITE);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_INVITE);
       });
 
       it("her ua should receive 100", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_100);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_100);
       });
 
       it("her request delegate onTyring", () => {
@@ -872,7 +873,7 @@ describe("API Session", () => {
       it("her session state should transition 'establishing'", () => {
         const spy = inviterStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
       });
     });
 
@@ -885,14 +886,14 @@ describe("API Session", () => {
       it("her ua should send INVITE", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.mostRecent().args).toEqual(SIP_INVITE);
+        expect(spy.mock.lastCall).toStrictEqual(SIP_INVITE);
       });
 
       it("her ua should receive 100, 180", () => {
         const spy = alice.transportReceiveSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_100);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_180);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_100);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_180);
       });
 
       it("her request delegate onTyring, onProgress", () => {
@@ -907,7 +908,7 @@ describe("API Session", () => {
       it("her session state should transition 'establishing'", () => {
         const spy = inviterStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
+        expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
       });
 
       describe("Alice cancel()", () => {
@@ -920,15 +921,15 @@ describe("API Session", () => {
         it("her ua should send CANCEL, ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_CANCEL);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_CANCEL);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
         });
 
         it("her ua should receive 200, 487", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_487);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_487);
         });
 
         it("her request delegate onReject", () => {
@@ -943,14 +944,14 @@ describe("API Session", () => {
         it("her session state should transition 'terminating', 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminating]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminating]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate onCancel", () => {
@@ -968,7 +969,7 @@ describe("API Session", () => {
           logger = invitation.userAgent.getLogger("sip.Invitation");
           acceptError = undefined;
           resetSpies();
-          spyOn(logger, "error").and.callThrough();
+          vi.spyOn(logger, "error");
           inviter.cancel();
           await invitation.accept().catch((error) => (acceptError = error));
         });
@@ -982,29 +983,29 @@ describe("API Session", () => {
         it("her ua should send CANCEL, ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_CANCEL);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_CANCEL);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
         });
 
         it("her ua should receive 200, 487", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_487);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_487);
         });
 
         it("her session state should transition 'terminating', 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminating]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminating]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'establishing', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate onCancel", () => {
@@ -1048,7 +1049,7 @@ describe("API Session", () => {
 
         it("his session should be terminated without sending a 200 to the INVITE", () => {
           expect(invitation.state).toBe(SessionState.Terminated);
-          const sent = bob.transportSendSpy.calls.allArgs().map((args) => String(args[0]));
+          const sent = bob.transportSendSpy.mock.calls.map((args) => String(args[0]));
           expect(sent.some((m) => /^SIP\/2.0 487/.test(m))).toBe(true);
           expect(sent.some((m) => /^SIP\/2.0 200[^]*CSeq: \d+ INVITE/.test(m))).toBe(false);
         });
@@ -1090,51 +1091,51 @@ describe("API Session", () => {
           it("her ua should send CANCEL, ACK, BYE, 481", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(4);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_CANCEL);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_BYE);
-            expect(spy.calls.argsFor(3)).toEqual(SIP_481);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_CANCEL);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_BYE);
+            expect(spy.mock.calls[3]).toStrictEqual(SIP_481);
           });
 
           it("her ua should receive 200, 200, BYE, 481", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(4);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_200);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_BYE);
-            expect(spy.calls.argsFor(3)).toEqual(SIP_481);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_BYE);
+            expect(spy.mock.calls[3]).toStrictEqual(SIP_481);
           });
         } else {
           it("her ua should send CANCEL, ACK, BYE", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_CANCEL);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_BYE);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_CANCEL);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_BYE);
           });
 
           it("her ua should receive 200, 200, 200", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_200);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_200);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_200);
           });
         }
 
         it("her session state should transition 'terminating', 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminating]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminating]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'establishing', 'established', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-          expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+          expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate onAck", () => {
@@ -1163,7 +1164,7 @@ describe("API Session", () => {
               if (!invitation.sessionDescriptionHandler) {
                 throw new Error("SDH undefined.");
               }
-              const sdh = invitation.sessionDescriptionHandler as jasmine.SpyObj<SessionDescriptionHandler>;
+              const sdh = invitation.sessionDescriptionHandler as Mocked<SessionDescriptionHandler>;
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               (sdh as any).getDescriptionRejectOnce = true;
             }
@@ -1178,13 +1179,13 @@ describe("API Session", () => {
           it("her ua should send ACK", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_ACK);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
           });
 
           it("her ua should receive 480", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_480);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_480);
           });
 
           it("her request delegate should onReject", () => {
@@ -1199,14 +1200,14 @@ describe("API Session", () => {
           it("her session state should transition 'terminated'", () => {
             const spy = inviterStateSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
           });
 
           it("his session state should transition 'establishing', 'terminated'", () => {
             const spy = invitationStateSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-            expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+            expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
           });
 
           it("his session delegate nothing", () => {
@@ -1231,7 +1232,7 @@ describe("API Session", () => {
             if (!invitation.sessionDescriptionHandler) {
               throw new Error("SDH undefined.");
             }
-            const sdh = invitation.sessionDescriptionHandler as jasmine.SpyObj<SessionDescriptionHandler>;
+            const sdh = invitation.sessionDescriptionHandler as Mocked<SessionDescriptionHandler>;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             (sdh as any).getDescriptionUndefinedBodyOnce = true;
           }
@@ -1241,17 +1242,17 @@ describe("API Session", () => {
         it("her ua should send ACK, BYE, 481", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_ACK);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
-          expect(spy.calls.argsFor(2)).toEqual(SIP_481);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
+          expect(spy.mock.calls[2]).toStrictEqual(SIP_481);
         });
 
         it("her ua should receive 200, BYE, 481", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
-          expect(spy.calls.argsFor(2)).toEqual(SIP_481);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
+          expect(spy.mock.calls[2]).toStrictEqual(SIP_481);
         });
 
         it("her request delegate should onAccept", () => {
@@ -1266,15 +1267,15 @@ describe("API Session", () => {
         it("her session state should transition 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'establishing', 'established', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-          expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+          expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate onAck", () => {
@@ -1320,31 +1321,31 @@ describe("API Session", () => {
           it("his ua should send 200, BYE, 481", () => {
             const spy = bob.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_481);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_481);
           });
 
           it("his ua should receive ACK, BYE, 481", () => {
             const spy = bob.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
-            expect(spy.calls.argsFor(2)).toEqual(SIP_481);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
+            expect(spy.mock.calls[2]).toStrictEqual(SIP_481);
           });
         } else {
           it("his ua should send 200, 200", () => {
             const spy = bob.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
           });
 
           it("his ua should receive ACK, BYE", () => {
             const spy = bob.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
           });
         }
 
@@ -1360,15 +1361,15 @@ describe("API Session", () => {
         it("her session state should transition 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'establishing', 'established', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-          expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+          expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate onAck", () => {
@@ -1410,16 +1411,16 @@ describe("API Session", () => {
         it("his ua should send 200, BYE", () => {
           const spy = bob.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(12); // 11 retransmissions of the 200
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(11)).toEqual(SIP_BYE);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[11]).toStrictEqual(SIP_BYE);
         });
 
         it("his session state should transition 'establishing', 'established', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-          expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+          expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate nothing", () => {
@@ -1454,16 +1455,16 @@ describe("API Session", () => {
           it("his ua should send 200, BYE", () => {
             const spy = bob.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
           });
 
           it("his session state should transition 'establishing', 'established', 'terminated'", () => {
             const spy = invitationStateSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-            expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-            expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+            expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+            expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
           });
 
           it("his session delegate onAck", () => {
@@ -1499,23 +1500,23 @@ describe("API Session", () => {
           it("his ua should send 200, BYE", () => {
             const spy = bob.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_BYE);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_BYE);
           });
 
           it("his ua should receive ACK, 200", () => {
             const spy = bob.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_ACK);
-            expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
+            expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
           });
 
           it("his session state should transition 'establishing', 'established', 'terminated'", () => {
             const spy = invitationStateSpy;
             expect(spy).toHaveBeenCalledTimes(3);
-            expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-            expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-            expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+            expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+            expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
           });
 
           it("his session delegate onAck", () => {
@@ -1549,23 +1550,23 @@ describe("API Session", () => {
         it("his ua should send 200, BYE", () => {
           const spy = bob.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(12); // 11 retransmissions of the 200
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(11)).toEqual(SIP_BYE);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[11]).toStrictEqual(SIP_BYE);
         });
 
         it("her session state should transition 'established', 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Established]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Established]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'establishing', 'established', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-          expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+          expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate nothing", () => {
@@ -1578,23 +1579,23 @@ describe("API Session", () => {
       describe("Bob accept(), ACK never arrives - Request Timeout", () => {
         beforeEach(async () => {
           resetSpies();
-          alice.transportReceiveSpy.and.returnValue(Promise.resolve()); // drop messages
+          alice.transportReceiveSpy.mockReturnValue(Promise.resolve()); // drop messages
           return invitation.accept().then(() => soon(Timers.TIMER_L));
         });
 
         it("his ua should send 200, BYE", () => {
           const spy = bob.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(12); // 10 retransmissions of the 200
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(11)).toEqual(SIP_BYE);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[11]).toStrictEqual(SIP_BYE);
         });
 
         it("his session state should transition 'establishing', 'established', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Established]);
-          expect(spy.calls.argsFor(2)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Established]);
+          expect(spy.mock.calls[2]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate nothing", () => {
@@ -1627,19 +1628,19 @@ describe("API Session", () => {
         it("his ua should send 480", () => {
           const spy = bob.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_480);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_480);
         });
 
         it("her session state should transition 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate nothing", () => {
@@ -1662,14 +1663,14 @@ describe("API Session", () => {
         it("her ua should send ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_ACK);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
         });
 
         it("her ua should receive 180, 480", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_180); // provisional resend timer generates this at 60 sec
-          expect(spy.calls.argsFor(1)).toEqual(SIP_480);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_180); // provisional resend timer generates this at 60 sec
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_480);
         });
 
         it("her request delegate onProgress, onReject", () => {
@@ -1684,7 +1685,7 @@ describe("API Session", () => {
         it("her session state should transition 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
         });
       });
 
@@ -1718,7 +1719,7 @@ describe("API Session", () => {
           acceptError = undefined;
           logger = invitation.userAgent.getLogger("sip.Invitation");
           resetSpies();
-          spyOn(logger, "error").and.callThrough();
+          vi.spyOn(logger, "error");
           invitation
             .progress()
             .then(() => (progressResolve = true))
@@ -1738,30 +1739,30 @@ describe("API Session", () => {
         it("her ua should send CANCEL, ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_CANCEL);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_CANCEL);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
         });
 
         it("her ua should receive 180, 200, 487", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_180);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(2)).toEqual(SIP_487);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_180);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[2]).toStrictEqual(SIP_487);
         });
 
         it("her session state should transition 'terminating', 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminating]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminating]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'establishing', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate onCancel", () => {
@@ -1781,7 +1782,7 @@ describe("API Session", () => {
           progressResolve = false;
           acceptError = undefined;
           resetSpies();
-          spyOn(logger, "error").and.callThrough();
+          vi.spyOn(logger, "error");
           invitation
             .progress({ rel100: true })
             .then(() => (progressResolve = true))
@@ -1801,29 +1802,29 @@ describe("API Session", () => {
         it("her ua should send CANCEL, ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_CANCEL);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_ACK);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_CANCEL);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK);
         });
 
         it("her ua should receive 200, 487", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_487);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_487);
         });
 
         it("her session state should transition 'terminating', 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminating]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminating]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'establishing', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate onCancel", () => {
@@ -1843,7 +1844,7 @@ describe("API Session", () => {
           progressReject = false;
           acceptReject = false;
           resetSpies();
-          spyOn(logger, "error").and.callThrough();
+          vi.spyOn(logger, "error");
           invitation.progress({ rel100: true }).catch(() => (progressReject = true));
           invitation.accept().catch(() => (acceptReject = true));
           await invitation.dispose();
@@ -1860,26 +1861,26 @@ describe("API Session", () => {
         it("her ua should send ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_ACK);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK);
         });
 
         it("her ua should receive 480", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_480);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_480);
         });
 
         it("her session state should transition 'terminated'", () => {
           const spy = inviterStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session state should transition 'establishing', 'terminated'", () => {
           const spy = invitationStateSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual([SessionState.Establishing]);
-          expect(spy.calls.argsFor(1)).toEqual([SessionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SessionState.Establishing]);
+          expect(spy.mock.calls[1]).toStrictEqual([SessionState.Terminated]);
         });
 
         it("his session delegate nothing", () => {
@@ -2048,25 +2049,25 @@ describe("API Session", () => {
   }
 
   function resetSpies(): void {
-    alice.transportReceiveSpy.calls.reset();
-    alice.transportSendSpy.calls.reset();
-    bob.transportReceiveSpy.calls.reset();
-    bob.transportSendSpy.calls.reset();
-    inviterStateSpy.calls.reset();
+    alice.transportReceiveSpy.mockClear();
+    alice.transportSendSpy.mockClear();
+    bob.transportReceiveSpy.mockClear();
+    bob.transportSendSpy.mockClear();
+    inviterStateSpy.mockClear();
     if (invitationStateSpy) {
-      invitationStateSpy.calls.reset();
+      invitationStateSpy.mockClear();
     }
-    inviterRequestDelegateMock.onAccept.calls.reset();
-    inviterRequestDelegateMock.onProgress.calls.reset();
-    inviterRequestDelegateMock.onRedirect.calls.reset();
-    inviterRequestDelegateMock.onReject.calls.reset();
-    inviterRequestDelegateMock.onTrying.calls.reset();
-    invitationDelegateMock.onAck.calls.reset();
-    invitationDelegateMock.onCancel.calls.reset();
+    inviterRequestDelegateMock.onAccept.mockClear();
+    inviterRequestDelegateMock.onProgress.mockClear();
+    inviterRequestDelegateMock.onRedirect.mockClear();
+    inviterRequestDelegateMock.onReject.mockClear();
+    inviterRequestDelegateMock.onTrying.mockClear();
+    invitationDelegateMock.onAck.mockClear();
+    invitationDelegateMock.onCancel.mockClear();
   }
 
   beforeEach(async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     alice = await makeUserFake("alice", "example.com", "Alice");
     bob = await makeUserFake("bob", "example.com", "Bob");
     connectUserFake(alice, bob);
@@ -2078,7 +2079,7 @@ describe("API Session", () => {
       .then(() => expect(alice.isShutdown()).toBe(true))
       .then(() => bob.userAgent.stop())
       .then(() => expect(bob.isShutdown()).toBe(true))
-      .then(() => jasmine.clock().uninstall());
+      .then(() => vi.useRealTimers());
   });
 
   describe("Alice constructs a new INVITE targeting Bob with SDP offer", () => {
@@ -2140,8 +2141,7 @@ describe("API Session", () => {
       it("her inviter sdh should have called get description once", () => {
         const sdh = inviter.sessionDescriptionHandler;
         if (!sdh) {
-          fail("Inviter SDH undefined.");
-          return;
+          expect.fail("Inviter SDH undefined.");
         }
         expect(sdh.getDescription).toHaveBeenCalledTimes(1);
         expect(sdh.setDescription).toHaveBeenCalledTimes(0);
@@ -2156,8 +2156,7 @@ describe("API Session", () => {
         it("her inviter sdh should have called get description once", () => {
           const sdh = inviter.sessionDescriptionHandler;
           if (!sdh) {
-            fail("Inviter SDH undefined.");
-            return;
+            expect.fail("Inviter SDH undefined.");
           }
           expect(sdh.getDescription).toHaveBeenCalledTimes(1);
           expect(sdh.setDescription).toHaveBeenCalledTimes(0);
@@ -2172,8 +2171,7 @@ describe("API Session", () => {
           it("her inviter sdh should have called get & set description once", () => {
             const sdh = inviter.sessionDescriptionHandler;
             if (!sdh) {
-              fail("Inviter SDH undefined.");
-              return;
+              expect.fail("Inviter SDH undefined.");
             }
             expect(sdh.getDescription).toHaveBeenCalledTimes(1);
             expect(sdh.setDescription).toHaveBeenCalledTimes(1);
@@ -2189,8 +2187,7 @@ describe("API Session", () => {
           it("her inviter sdh should have called get description once", () => {
             const sdh = inviter.sessionDescriptionHandler;
             if (!sdh) {
-              fail("Inviter SDH undefined.");
-              return;
+              expect.fail("Inviter SDH undefined.");
             }
             expect(sdh.getDescription).toHaveBeenCalledTimes(1);
             expect(sdh.setDescription).toHaveBeenCalledTimes(0);
@@ -2205,8 +2202,7 @@ describe("API Session", () => {
             it("her inviter sdh should have called get & set description once", () => {
               const sdh = inviter.sessionDescriptionHandler;
               if (!sdh) {
-                fail("Inviter SDH undefined.");
-                return;
+                expect.fail("Inviter SDH undefined.");
               }
               expect(sdh.getDescription).toHaveBeenCalledTimes(1);
               expect(sdh.setDescription).toHaveBeenCalledTimes(1);
@@ -2240,8 +2236,7 @@ describe("API Session", () => {
       it("her inviter sdh should have called get description once", () => {
         const sdh = inviter.sessionDescriptionHandler;
         if (!sdh) {
-          fail("Inviter SDH undefined.");
-          return;
+          expect.fail("Inviter SDH undefined.");
         }
         expect(sdh.getDescription).toHaveBeenCalledTimes(1);
         expect(sdh.setDescription).toHaveBeenCalledTimes(0);
@@ -2256,8 +2251,7 @@ describe("API Session", () => {
         it("her inviter sdh should have called get & set description once", () => {
           const sdh = inviter.sessionDescriptionHandler;
           if (!sdh) {
-            fail("Inviter SDH undefined.");
-            return;
+            expect.fail("Inviter SDH undefined.");
           }
           expect(sdh.getDescription).toHaveBeenCalledTimes(1);
           expect(sdh.setDescription).toHaveBeenCalledTimes(1);
@@ -2273,8 +2267,7 @@ describe("API Session", () => {
           it("her inviter sdh should have called get & set description once", () => {
             const sdh = inviter.sessionDescriptionHandler;
             if (!sdh) {
-              fail("Inviter SDH undefined.");
-              return;
+              expect.fail("Inviter SDH undefined.");
             }
             expect(sdh.getDescription).toHaveBeenCalledTimes(1);
             expect(sdh.setDescription).toHaveBeenCalledTimes(1);
@@ -2290,8 +2283,7 @@ describe("API Session", () => {
           it("her inviter sdh should have called get & set description once", () => {
             const sdh = inviter.sessionDescriptionHandler;
             if (!sdh) {
-              fail("Inviter SDH undefined.");
-              return;
+              expect.fail("Inviter SDH undefined.");
             }
             expect(sdh.getDescription).toHaveBeenCalledTimes(1);
             expect(sdh.setDescription).toHaveBeenCalledTimes(1);
@@ -2307,8 +2299,7 @@ describe("API Session", () => {
             it("her inviter sdh should have called get & set description once", () => {
               const sdh = inviter.sessionDescriptionHandler;
               if (!sdh) {
-                fail("Inviter SDH undefined.");
-                return;
+                expect.fail("Inviter SDH undefined.");
               }
               expect(sdh.getDescription).toHaveBeenCalledTimes(1);
               expect(sdh.setDescription).toHaveBeenCalledTimes(1);
@@ -2325,7 +2316,7 @@ describe("API Session", () => {
     let invitationStateSpy2: EmitterSpy<SessionState>;
 
     function bobsAccept(answerInAck: boolean): void {
-      const SIP_ACK_OR_BYE = [jasmine.stringMatching(/^ACK|^BYE/)];
+      const SIP_ACK_OR_BYE = [expect.stringMatching(/^ACK|^BYE/)];
 
       beforeEach(async () => {
         resetSpies2();
@@ -2338,18 +2329,18 @@ describe("API Session", () => {
         it("her ua should send ACK, BYE, ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(4);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_ACK_OR_BYE);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_ACK_OR_BYE);
-          // expect(spy.calls.argsFor(2)).toEqual(SIP_487);
-          expect(spy.calls.argsFor(3)).toEqual(SIP_ACK_OR_BYE);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK_OR_BYE);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK_OR_BYE);
+          // expect(spy.mock.calls[2]).toStrictEqual(SIP_487);
+          expect(spy.mock.calls[3]).toStrictEqual(SIP_ACK_OR_BYE);
         });
       } else {
         it("her ua should send ACK, BYE, ACK", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(3);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_ACK_OR_BYE);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_ACK_OR_BYE);
-          expect(spy.calls.argsFor(2)).toEqual(SIP_ACK_OR_BYE);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_ACK_OR_BYE);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_ACK_OR_BYE);
+          expect(spy.mock.calls[2]).toStrictEqual(SIP_ACK_OR_BYE);
         });
       }
 
@@ -2372,8 +2363,8 @@ describe("API Session", () => {
       it("her ua should send PRACK, PRACK", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_PRACK);
-        expect(spy.calls.argsFor(1)).toEqual(SIP_PRACK);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_PRACK);
+        expect(spy.mock.calls[1]).toStrictEqual(SIP_PRACK);
       });
 
       it("her request delegate onProgress, onProgress", () => {
@@ -2402,16 +2393,16 @@ describe("API Session", () => {
         it("her ua should send INVITE", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.mostRecent().args).toEqual(SIP_INVITE);
+          expect(spy.mock.lastCall).toStrictEqual(SIP_INVITE);
         });
 
         it("her ua should receive 100, 180", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(4);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_100);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_180);
-          expect(spy.calls.argsFor(2)).toEqual(SIP_100);
-          expect(spy.calls.argsFor(3)).toEqual(SIP_180);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_100);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_180);
+          expect(spy.mock.calls[2]).toStrictEqual(SIP_100);
+          expect(spy.mock.calls[3]).toStrictEqual(SIP_180);
         });
 
         it("her request delegate onTrying, onProgress", () => {
@@ -2443,10 +2434,10 @@ describe("API Session", () => {
 
     function resetSpies2(): void {
       resetSpies();
-      bob2.transportReceiveSpy.calls.reset();
-      bob2.transportSendSpy.calls.reset();
+      bob2.transportReceiveSpy.mockClear();
+      bob2.transportSendSpy.mockClear();
       if (invitationStateSpy2) {
-        invitationStateSpy2.calls.reset();
+        invitationStateSpy2.mockClear();
       }
     }
 

@@ -1,11 +1,12 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { Registerer, RegistererState } from "../../../lib/api/index.js";
-import { EmitterSpy, makeEmitterSpy } from "../../support/api/emitter-spy.js";
-import { connectUserFake, makeUserFake, UserFake } from "../../support/api/user-fake.js";
-import { soon } from "../../support/api/utils.js";
+import { EmitterSpy, makeEmitterSpy } from "../../support/emitter-spy.js";
+import { connectUserFake, makeUserFake, UserFake } from "../../support/user-fake.js";
+import { soon } from "../../support/core/utils.js";
 
-const SIP_REGISTER = [jasmine.stringMatching(/^REGISTER/)];
-const SIP_200 = [jasmine.stringMatching(/^SIP\/2.0 200/)];
-const SIP_401 = [jasmine.stringMatching(/^SIP\/2.0 401/)];
+const SIP_REGISTER = [expect.stringMatching(/^REGISTER/)];
+const SIP_200 = [expect.stringMatching(/^SIP\/2.0 200/)];
+const SIP_401 = [expect.stringMatching(/^SIP\/2.0 401/)];
 
 /**
  * JWT Authorization - Registration Integration Tests
@@ -18,24 +19,24 @@ describe("API Registration JWT Authorization", () => {
   let registererStateSpy: EmitterSpy<RegistererState>;
 
   function resetSpies(): void {
-    alice.transportReceiveSpy.calls.reset();
-    alice.transportSendSpy.calls.reset();
-    registererStateSpy.calls.reset();
+    alice.transportReceiveSpy.mockClear();
+    alice.transportSendSpy.mockClear();
+    registererStateSpy.mockClear();
   }
 
   afterEach(async () => {
     return alice.userAgent
       .stop()
       .then(() => registrar.userAgent.stop())
-      .then(() => jasmine.clock().uninstall());
+      .then(() => vi.useRealTimers());
   });
 
   describe("Alice creates a UserAgent with authorizationJwt factory", () => {
-    let jwtFactory: jasmine.Spy<() => string>;
+    let jwtFactory: Mock<() => string>;
 
     beforeEach(async () => {
-      jasmine.clock().install();
-      jwtFactory = jasmine.createSpy("jwtFactory").and.returnValue("initial-token");
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+      jwtFactory = vi.fn().mockReturnValue("initial-token");
       alice = await makeUserFake("alice", "example.com", "Alice", {
         authorizationJwt: jwtFactory
       });
@@ -64,16 +65,16 @@ describe("API Registration JWT Authorization", () => {
 
       it("her ua should send a REGISTER", () => {
         expect(alice.transportSendSpy).toHaveBeenCalledTimes(1);
-        expect(alice.transportSendSpy.calls.argsFor(0)).toEqual(SIP_REGISTER);
+        expect(alice.transportSendSpy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
       });
 
       it("the REGISTER should carry Authorization: Bearer with the token from the factory", () => {
-        expect(authorizationHeaderValue).toEqual("Bearer initial-token");
+        expect(authorizationHeaderValue).toStrictEqual("Bearer initial-token");
       });
 
       it("her ua should receive 200", () => {
         expect(alice.transportReceiveSpy).toHaveBeenCalledTimes(1);
-        expect(alice.transportReceiveSpy.calls.argsFor(0)).toEqual(SIP_200);
+        expect(alice.transportReceiveSpy.mock.calls[0]).toStrictEqual(SIP_200);
       });
 
       it("the jwt factory should have been called once", () => {
@@ -82,7 +83,7 @@ describe("API Registration JWT Authorization", () => {
 
       it("her registerer state should transition to 'registered'", () => {
         expect(registererStateSpy).toHaveBeenCalledTimes(1);
-        expect(registererStateSpy.calls.argsFor(0)).toEqual([RegistererState.Registered]);
+        expect(registererStateSpy.mock.calls[0]).toStrictEqual([RegistererState.Registered]);
       });
     });
 
@@ -93,7 +94,7 @@ describe("API Registration JWT Authorization", () => {
 
       beforeEach(async () => {
         requestCount = 0;
-        jwtFactory.and.callFake(() => `token-${requestCount + 1}`);
+        jwtFactory.mockImplementation(() => `token-${requestCount + 1}`);
 
         registrar.userAgent.delegate = {
           onRegisterRequest: (request): void => {
@@ -122,22 +123,22 @@ describe("API Registration JWT Authorization", () => {
 
       it("her ua should send two REGISTERs", () => {
         expect(alice.transportSendSpy).toHaveBeenCalledTimes(2);
-        expect(alice.transportSendSpy.calls.argsFor(0)).toEqual(SIP_REGISTER);
-        expect(alice.transportSendSpy.calls.argsFor(1)).toEqual(SIP_REGISTER);
+        expect(alice.transportSendSpy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
+        expect(alice.transportSendSpy.mock.calls[1]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive 401 then 200", () => {
         expect(alice.transportReceiveSpy).toHaveBeenCalledTimes(2);
-        expect(alice.transportReceiveSpy.calls.argsFor(0)).toEqual(SIP_401);
-        expect(alice.transportReceiveSpy.calls.argsFor(1)).toEqual(SIP_200);
+        expect(alice.transportReceiveSpy.mock.calls[0]).toStrictEqual(SIP_401);
+        expect(alice.transportReceiveSpy.mock.calls[1]).toStrictEqual(SIP_200);
       });
 
       it("the first REGISTER should carry the initial token", () => {
-        expect(authorizationHeaderOnFirstRequest).toEqual("Bearer token-1");
+        expect(authorizationHeaderOnFirstRequest).toStrictEqual("Bearer token-1");
       });
 
       it("the retry REGISTER should carry a fresh token from the factory", () => {
-        expect(authorizationHeaderOnRetry).toEqual("Bearer token-2");
+        expect(authorizationHeaderOnRetry).toStrictEqual("Bearer token-2");
       });
 
       it("the jwt factory should have been called twice", () => {
@@ -147,7 +148,7 @@ describe("API Registration JWT Authorization", () => {
 
       it("her registerer state should transition to 'registered'", () => {
         expect(registererStateSpy).toHaveBeenCalledTimes(1);
-        expect(registererStateSpy.calls.argsFor(0)).toEqual([RegistererState.Registered]);
+        expect(registererStateSpy.mock.calls[0]).toStrictEqual([RegistererState.Registered]);
       });
     });
 
@@ -170,14 +171,14 @@ describe("API Registration JWT Authorization", () => {
 
       it("her ua should send exactly two REGISTERs and then stop", () => {
         expect(alice.transportSendSpy).toHaveBeenCalledTimes(2);
-        expect(alice.transportSendSpy.calls.argsFor(0)).toEqual(SIP_REGISTER);
-        expect(alice.transportSendSpy.calls.argsFor(1)).toEqual(SIP_REGISTER);
+        expect(alice.transportSendSpy.mock.calls[0]).toStrictEqual(SIP_REGISTER);
+        expect(alice.transportSendSpy.mock.calls[1]).toStrictEqual(SIP_REGISTER);
       });
 
       it("her ua should receive two 401 responses", () => {
         expect(alice.transportReceiveSpy).toHaveBeenCalledTimes(2);
-        expect(alice.transportReceiveSpy.calls.argsFor(0)).toEqual(SIP_401);
-        expect(alice.transportReceiveSpy.calls.argsFor(1)).toEqual(SIP_401);
+        expect(alice.transportReceiveSpy.mock.calls[0]).toStrictEqual(SIP_401);
+        expect(alice.transportReceiveSpy.mock.calls[1]).toStrictEqual(SIP_401);
       });
 
       it("the jwt factory should have been called twice", () => {
@@ -186,7 +187,7 @@ describe("API Registration JWT Authorization", () => {
 
       it("her registerer state should transition to 'unregistered'", () => {
         expect(registererStateSpy).toHaveBeenCalledTimes(1);
-        expect(registererStateSpy.calls.argsFor(0)).toEqual([RegistererState.Unregistered]);
+        expect(registererStateSpy.mock.calls[0]).toStrictEqual([RegistererState.Unregistered]);
       });
     });
 

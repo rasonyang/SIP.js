@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 /* eslint-disable @typescript-eslint/no-use-before-define */
 import {
   Notification,
@@ -19,9 +20,9 @@ import {
   UserAgentCore
 } from "../../../lib/core/index.js";
 import { newTag } from "../../../lib/core/messages/utils.js";
-import { EmitterSpy, makeEmitterSpy } from "../../support/api/emitter-spy.js";
-import { connectUserFake, makeUserFake, UserFake } from "../../support/api/user-fake.js";
-import { soon } from "../../support/api/utils.js";
+import { EmitterSpy, makeEmitterSpy } from "../../support/emitter-spy.js";
+import { connectUserFake, makeUserFake, UserFake } from "../../support/user-fake.js";
+import { soon } from "../../support/core/utils.js";
 
 class NotifierDialog extends Dialog {
   constructor(protected core: UserAgentCore, protected dialogState: DialogState) {
@@ -29,13 +30,13 @@ class NotifierDialog extends Dialog {
   }
 }
 
-const SIP_NOTIFY = [jasmine.stringMatching(/^NOTIFY/)];
-const SIP_SUBSCRIBE = [jasmine.stringMatching(/^SUBSCRIBE/)];
-const SIP_200 = [jasmine.stringMatching(/^SIP\/2.0 200/)];
-const SIP_407 = [jasmine.stringMatching(/^SIP\/2.0 407/)];
-const SIP_480 = [jasmine.stringMatching(/^SIP\/2.0 480/)];
-const SIP_481 = [jasmine.stringMatching(/^SIP\/2.0 481/)];
-const SIP_489 = [jasmine.stringMatching(/^SIP\/2.0 489/)];
+const SIP_NOTIFY = [expect.stringMatching(/^NOTIFY/)];
+const SIP_SUBSCRIBE = [expect.stringMatching(/^SUBSCRIBE/)];
+const SIP_200 = [expect.stringMatching(/^SIP\/2.0 200/)];
+const SIP_407 = [expect.stringMatching(/^SIP\/2.0 407/)];
+const SIP_480 = [expect.stringMatching(/^SIP\/2.0 480/)];
+const SIP_481 = [expect.stringMatching(/^SIP\/2.0 481/)];
+const SIP_489 = [expect.stringMatching(/^SIP\/2.0 489/)];
 
 describe("API Subscription", () => {
   let alice: UserFake;
@@ -48,10 +49,8 @@ describe("API Subscription", () => {
   let receivedEvent: string;
   let receivedExpires: number;
 
-  const subscriptionDelegateMock = jasmine.createSpyObj<Required<SubscriptionDelegate>>("SubscriptionDelegate", [
-    "onNotify"
-  ]);
-  subscriptionDelegateMock.onNotify.and.callFake((notification: Notification) => {
+  const subscriptionDelegateMock = { onNotify: vi.fn() } as unknown as Mocked<Required<SubscriptionDelegate>>;
+  subscriptionDelegateMock.onNotify.mockImplementation((notification: Notification) => {
     notification.accept();
   });
 
@@ -67,13 +66,13 @@ describe("API Subscription", () => {
     it("the subscriber should receive a 200", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
     });
 
     it("the subscriber should send an SUBSCRIBE", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_SUBSCRIBE);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_SUBSCRIBE);
     });
 
     it("the subscription delegate should not be called", () => {
@@ -89,7 +88,7 @@ describe("API Subscription", () => {
       await soon(Timers.TIMER_F + 1);
       const spy = subscriptionStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
     });
   }
 
@@ -103,13 +102,13 @@ describe("API Subscription", () => {
     it("the subscriber should receive a 200", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
     });
 
     it("the subscriber should send an un-SUBSCRIBE", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_SUBSCRIBE);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_SUBSCRIBE);
     });
 
     it("the subscription delegate should not be called", () => {
@@ -120,14 +119,14 @@ describe("API Subscription", () => {
     it("the subscription state should transition to 'terminated'", () => {
       const spy = subscriptionStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
     });
 
     it("the subscription state should be the same after timeout", async () => {
       await soon(Timers.TIMER_F + 1);
       const spy = subscriptionStateSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+      expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
     });
   }
 
@@ -146,13 +145,13 @@ describe("API Subscription", () => {
     it("the subscriber should receive a NOTIFY", () => {
       const spy = alice.transportReceiveSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
     });
 
     it("the subscriber should send a 200 to the NOTIFY", () => {
       const spy = alice.transportSendSpy;
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+      expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
     });
 
     it("the subscription delegate should onNotify()", () => {
@@ -171,14 +170,14 @@ describe("API Subscription", () => {
   }
 
   function resetSpies(): void {
-    alice.transportReceiveSpy.calls.reset();
-    alice.transportSendSpy.calls.reset();
-    subscriptionStateSpy.calls.reset();
-    subscriptionDelegateMock.onNotify.calls.reset();
+    alice.transportReceiveSpy.mockClear();
+    alice.transportSendSpy.mockClear();
+    subscriptionStateSpy.mockClear();
+    subscriptionDelegateMock.onNotify.mockClear();
   }
 
   beforeEach(async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     alice = await makeUserFake("alice", "example.com", "Alice");
     bob = await makeUserFake("bob", "example.com", "Bob");
     connectUserFake(alice, bob);
@@ -191,7 +190,7 @@ describe("API Subscription", () => {
       .then(() => expect(alice.isShutdown()).toBe(true))
       .then(() => bob.userAgent.stop())
       .then(() => expect(bob.isShutdown()).toBe(true))
-      .then(() => jasmine.clock().uninstall());
+      .then(() => vi.useRealTimers());
   });
 
   describe("Alice constructs a new subscription targeting Bob", () => {
@@ -213,15 +212,22 @@ describe("API Subscription", () => {
     });
 
     describe("Alice calls subscribe() to send a SUBSCRIBE request", () => {
+      /** Lets Bob have the SUBSCRIBE, which is held back until he has been told how to respond. */
+      let deliverSubscribe: () => void;
+
       beforeEach(() => {
         resetSpies();
+        const delivered = new Promise<void>((resolve) => (deliverSubscribe = resolve));
+        alice.transportSendSpy.mockImplementationOnce((message: string) =>
+          delivered.then(() => bob.transport.receive(message))
+        );
         subscriber.subscribe();
       });
 
       it("the subscriber should send a SUBSCRIBE", () => {
         const spy = alice.transportSendSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual(SIP_SUBSCRIBE);
+        expect(spy.mock.calls[0]).toStrictEqual(SIP_SUBSCRIBE);
       });
 
       it("the subscription delegate should not be called", () => {
@@ -232,17 +238,19 @@ describe("API Subscription", () => {
       it("the subscription state should transition to 'notify wait'", () => {
         const spy = subscriptionStateSpy;
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.NotifyWait]);
+        expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.NotifyWait]);
       });
 
       describe("Bob never responds to the request", () => {
-        beforeEach(() => {
+        beforeEach(async () => {
           resetSpies();
           bob.userAgent.delegate = {
             onSubscribeRequest: (): void => {
               return;
             }
           };
+          deliverSubscribe();
+          await bob.transport.waitReceived();
         });
 
         // Note: There is a potential race condition here between 2 timers which are both 64 * T1
@@ -263,18 +271,18 @@ describe("API Subscription", () => {
         });
 
         it("the subscription delegate should not be called after timeout", async () => {
-          jasmine.clock().tick(Timers.TIMER_F + 1);
+          vi.advanceTimersByTime(Timers.TIMER_F + 1);
           await soon();
           const spy = subscriptionDelegateMock;
           expect(spy.onNotify).toHaveBeenCalledTimes(0);
         });
 
         it("the subscription state should transition to 'terminated' after timeout", async () => {
-          jasmine.clock().tick(Timers.TIMER_F + 1);
+          vi.advanceTimersByTime(Timers.TIMER_F + 1);
           await soon();
           const spy = subscriptionStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
         });
       });
 
@@ -293,6 +301,7 @@ describe("API Subscription", () => {
               }
             }
           };
+          deliverSubscribe();
           await bob.transport.waitReceived();
           await bob.transport.waitReceived();
         });
@@ -300,14 +309,14 @@ describe("API Subscription", () => {
         it("the subscriber should receive a 407, 200", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(2);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_407);
-          expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_407);
+          expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
         });
 
         it("the subscriber should send an SUBSCRIBE", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_SUBSCRIBE);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_SUBSCRIBE);
         });
 
         it("the subscription delegate should not be called", () => {
@@ -328,13 +337,14 @@ describe("API Subscription", () => {
               request.reject();
             }
           };
+          deliverSubscribe();
           await alice.transport.waitReceived();
         });
 
         it("the subscriber should receive a 480", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_480);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_480);
         });
 
         it("the subscriber should send nothing", () => {
@@ -350,7 +360,7 @@ describe("API Subscription", () => {
         it("the subscription state should transition to 'terminated'", () => {
           const spy = subscriptionStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+          expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
         });
       });
 
@@ -385,6 +395,7 @@ describe("API Subscription", () => {
               new UserAgentClient(NonInviteClientTransaction, notifierDialog.userAgentCore, message);
             }
           };
+          deliverSubscribe();
           await bob.transport.waitReceived();
           await bob.transport.waitReceived();
         });
@@ -397,13 +408,13 @@ describe("API Subscription", () => {
         it("the subscriber should receive a NOTIFY", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
         });
 
         it("the subscriber should send a 200 to the NOTIFY", () => {
           const spy = alice.transportSendSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
         });
 
         it("the subscription delegate should onNotify()", () => {
@@ -414,7 +425,7 @@ describe("API Subscription", () => {
         it("the subscription state should transition to 'Subscribed'", () => {
           const spy = subscriptionStateSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Subscribed]);
+          expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Subscribed]);
         });
       });
 
@@ -471,6 +482,7 @@ describe("API Subscription", () => {
               };
             }
           };
+          deliverSubscribe();
           await alice.transport.waitReceived();
         });
 
@@ -482,7 +494,7 @@ describe("API Subscription", () => {
         it("the subscriber should receive a 200", () => {
           const spy = alice.transportReceiveSpy;
           expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+          expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
         });
 
         it("the subscriber should send nothing", () => {
@@ -523,7 +535,7 @@ describe("API Subscription", () => {
             await soon(Timers.TIMER_N + 1);
             const spy = subscriptionStateSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
           });
         });
 
@@ -542,13 +554,13 @@ describe("API Subscription", () => {
           it("the subscriber should receive a NOTIFY", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("the subscriber should send a 481 to the NOTIFY", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_481);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_481);
           });
 
           it("the subscription delegate should not be called", () => {
@@ -564,7 +576,7 @@ describe("API Subscription", () => {
             await soon(Timers.TIMER_N + 1);
             const spy = subscriptionStateSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
           });
         });
 
@@ -582,13 +594,13 @@ describe("API Subscription", () => {
           it("the subscriber should receive a NOTIFY", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("the subscriber should send a 489 to the NOTIFY", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_489);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_489);
           });
 
           it("the subscription delegate should not be called", () => {
@@ -604,7 +616,7 @@ describe("API Subscription", () => {
             await soon(Timers.TIMER_N + 1);
             const spy = subscriptionStateSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
           });
         });
 
@@ -622,13 +634,13 @@ describe("API Subscription", () => {
           it("the subscriber should receive a NOTIFY", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("the subscriber should send a 489 to the NOTIFY", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_489);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_489);
           });
 
           it("the subscription delegate should not be called", () => {
@@ -644,7 +656,7 @@ describe("API Subscription", () => {
             await soon(Timers.TIMER_N + 1);
             const spy = subscriptionStateSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
           });
         });
 
@@ -662,13 +674,13 @@ describe("API Subscription", () => {
           it("the subscriber should receive a NOTIFY", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("the subscriber should send a 200 to the NOTIFY", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
           });
 
           it("the subscription delegate should onNotify()", () => {
@@ -679,8 +691,8 @@ describe("API Subscription", () => {
           it("the subscription state should transition to 'subscribed', 'terminated'", () => {
             const spy = subscriptionStateSpy;
             expect(spy).toHaveBeenCalledTimes(2);
-            expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Subscribed]);
-            expect(spy.calls.argsFor(1)).toEqual([SubscriptionState.Terminated]);
+            expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Subscribed]);
+            expect(spy.mock.calls[1]).toStrictEqual([SubscriptionState.Terminated]);
           });
         });
 
@@ -699,13 +711,13 @@ describe("API Subscription", () => {
           it("the subscriber should receive a NOTIFY", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("the subscriber should send a 200 to the NOTIFY", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
           });
 
           it("the subscription delegate should onNotify()", () => {
@@ -716,7 +728,7 @@ describe("API Subscription", () => {
           it("the subscription state should transition to 'subscribed'", () => {
             const spy = subscriptionStateSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Subscribed]);
+            expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Subscribed]);
           });
 
           describe("Alice re-subscribes", () => {
@@ -756,13 +768,13 @@ describe("API Subscription", () => {
           it("the subscriber should receive a NOTIFY", () => {
             const spy = alice.transportReceiveSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
           });
 
           it("the subscriber should send a 200 to the NOTIFY", () => {
             const spy = alice.transportSendSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+            expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
           });
 
           it("the subscription delegate should onNotify()", () => {
@@ -773,7 +785,7 @@ describe("API Subscription", () => {
           it("the subscription state should transition to 'subscribed'", () => {
             const spy = subscriptionStateSpy;
             expect(spy).toHaveBeenCalledTimes(1);
-            expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Subscribed]);
+            expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Subscribed]);
           });
 
           describe("Bob terminates with no reason code", () => {
@@ -790,13 +802,13 @@ describe("API Subscription", () => {
             it("the subscriber should receive a NOTIFY", () => {
               const spy = alice.transportReceiveSpy;
               expect(spy).toHaveBeenCalledTimes(1);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
             });
 
             it("the subscriber should send a 200 to the NOTIFY", () => {
               const spy = alice.transportSendSpy;
               expect(spy).toHaveBeenCalledTimes(1);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
             });
 
             it("the subscription delegate should onNotify()", () => {
@@ -807,7 +819,7 @@ describe("API Subscription", () => {
             it("the subscription state should transition to 'terminated'", () => {
               const spy = subscriptionStateSpy;
               expect(spy).toHaveBeenCalledTimes(1);
-              expect(spy.calls.argsFor(0)).toEqual([SubscriptionState.Terminated]);
+              expect(spy.mock.calls[0]).toStrictEqual([SubscriptionState.Terminated]);
             });
           });
 
@@ -825,15 +837,15 @@ describe("API Subscription", () => {
             it("the subscriber should receive a NOTIFY, 200", () => {
               const spy = alice.transportReceiveSpy;
               expect(spy).toHaveBeenCalledTimes(2);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_NOTIFY);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_200);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_NOTIFY);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_200);
             });
 
             it("the subscriber should send a 200 to the NOTIFY and then a SUBSCRIBE", () => {
               const spy = alice.transportSendSpy;
               expect(spy).toHaveBeenCalledTimes(2);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_200);
-              expect(spy.calls.argsFor(1)).toEqual(SIP_SUBSCRIBE);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
+              expect(spy.mock.calls[1]).toStrictEqual(SIP_SUBSCRIBE);
             });
 
             it("the subscription delegate should onNotify()", () => {
@@ -855,13 +867,13 @@ describe("API Subscription", () => {
             it("the subscriber should receive a 200", () => {
               const spy = alice.transportReceiveSpy;
               expect(spy).toHaveBeenCalledTimes(1);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_200);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_200);
             });
 
             it("the subscriber should send a re-SUBSCRIBE", () => {
               const spy = alice.transportSendSpy;
               expect(spy).toHaveBeenCalledTimes(1);
-              expect(spy.calls.argsFor(0)).toEqual(SIP_SUBSCRIBE);
+              expect(spy.mock.calls[0]).toStrictEqual(SIP_SUBSCRIBE);
             });
 
             it("the subscription delegate should not be called", () => {

@@ -7,7 +7,7 @@ const common = { restoreMocks: true, testTimeout: 10000, hookTimeout: 10000, sil
 export default defineConfig({
   test: {
     projects: [
-      { test: { ...common, name: "node", environment: "node", include: ["test/spec/core/**/*.spec.ts"] } },
+      { test: { ...common, name: "node", environment: "node", include: ["test/spec/{core,api}/**/*.spec.ts"] } },
       {
         test: {
           ...common,
