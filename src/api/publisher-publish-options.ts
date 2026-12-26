@@ -1,6 +1,11 @@
-/* eslint-disable @typescript-eslint/no-empty-interface */
 /**
  * Options for {@link Publisher.publish}.
  * @public
  */
-export interface PublisherPublishOptions {}
+export interface PublisherPublishOptions {
+  /**
+   * The type of the content.
+   * @defaultValue `"text/plain"`
+   */
+  contentType?: string;
+}

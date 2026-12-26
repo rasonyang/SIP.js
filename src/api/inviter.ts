@@ -17,6 +17,7 @@ import { getReasonPhrase, newTag } from "../core/messages/utils.js";
 import { InviterCancelOptions } from "./inviter-cancel-options.js";
 import { InviterInviteOptions } from "./inviter-invite-options.js";
 import { InviterOptions } from "./inviter-options.js";
+import { displayNames } from "./request-party.js";
 import { Session } from "./session.js";
 import { BodyAndContentType, SessionDescriptionHandler } from "./session-description-handler.js";
 import { SessionState } from "./session-state.js";
@@ -83,7 +84,6 @@ export class Inviter extends Session {
 
     // Inviter options (could do better copying these options)
     const inviterOptions: InviterOptions = { ...options };
-    inviterOptions.params = { ...options.params };
 
     // Anonymous call
     const anonymous = options.anonymous || false;
@@ -96,37 +96,14 @@ export class Inviter extends Session {
       outbound: anonymous ? !userAgent.contact.tempGruu : !userAgent.contact.pubGruu
     });
 
-    // FIXME: TODO: We should not be parsing URIs here as if it fails we have to throw an exception
-    // which is not something we want our constructor to do. URIs should be passed in as params.
-    // URIs
+    // From and To
     if (anonymous && userAgent.configuration.uri) {
-      inviterOptions.params.fromDisplayName = "Anonymous";
-      inviterOptions.params.fromUri = "sip:anonymous@anonymous.invalid";
+      inviterOptions.from = { uri: new URI("sip", "anonymous", "anonymous.invalid"), displayName: "Anonymous" };
     }
-    let fromURI: URI | undefined = userAgent.userAgentCore.configuration.aor;
-    if (inviterOptions.params.fromUri) {
-      fromURI =
-        typeof inviterOptions.params.fromUri === "string"
-          ? Grammar.URIParse(inviterOptions.params.fromUri)
-          : inviterOptions.params.fromUri;
-    }
-    if (!fromURI) {
-      throw new TypeError("Invalid from URI: " + inviterOptions.params.fromUri);
-    }
-    let toURI: URI | undefined = targetURI;
-    if (inviterOptions.params.toUri) {
-      toURI =
-        typeof inviterOptions.params.toUri === "string"
-          ? Grammar.URIParse(inviterOptions.params.toUri)
-          : inviterOptions.params.toUri;
-    }
-    if (!toURI) {
-      throw new TypeError("Invalid to URI: " + inviterOptions.params.toUri);
-    }
-
-    // Params
-    const messageOptions: OutgoingRequestMessageOptions = { ...inviterOptions.params };
-    messageOptions.fromTag = this.fromTag;
+    const messageOptions: OutgoingRequestMessageOptions = {
+      ...displayNames(inviterOptions.from, inviterOptions.to),
+      fromTag: this.fromTag
+    };
 
     // Extra headers
     const extraHeaders: Array<string> = (inviterOptions.extraHeaders || []).slice();
@@ -153,8 +130,8 @@ export class Inviter extends Session {
     this.outgoingRequestMessage = userAgent.userAgentCore.makeOutgoingRequestMessage(
       C.INVITE,
       targetURI,
-      fromURI,
-      toURI,
+      inviterOptions.from?.uri ?? userAgent.userAgentCore.configuration.aor,
+      inviterOptions.to?.uri ?? targetURI,
       messageOptions,
       extraHeaders,
       body

@@ -61,13 +61,10 @@ describe("API Publication", () => {
 
     beforeEach(async () => {
       alice.transportSendSpy.mockImplementation(() => Promise.resolve()); // so that Bob does not answer
-      publisher = new Publisher(alice.userAgent, bob.uri, "presence", {
-        contentType: "application/pidf+xml",
-        unpublishOnClose: false
-      });
+      publisher = new Publisher(alice.userAgent, bob.uri, "presence", { unpublishOnClose: false });
       await publisher.publish("one");
       await respond("SIP/2.0 200 OK", "SIP-ETag: first", "Expires: 3600");
-      await publisher.publish("two");
+      await publisher.publish("two", { contentType: "application/pidf+xml" });
       await respond("SIP/2.0 200 OK", "SIP-ETag: second", "Expires: 3600");
       await soon(3600 * 900);
     });
@@ -93,6 +90,16 @@ describe("API Publication", () => {
   it("Alice publishes without a content type, and it is sent as text/plain", async () => {
     const publisher = new Publisher(alice.userAgent, bob.uri, "presence", { unpublishOnClose: false });
     await publisher.publish("one");
+    expect(alice.transportSendSpy.mock.lastCall?.[0]).toContain("\r\nContent-Type: text/plain\r\n");
+    await publisher.dispose();
+  });
+
+  it("Alice publishes with a content type, and it is not kept for what she publishes next", async () => {
+    alice.transportSendSpy.mockImplementation(() => Promise.resolve()); // so that Bob does not refuse
+    const publisher = new Publisher(alice.userAgent, bob.uri, "presence", { unpublishOnClose: false });
+    await publisher.publish("one", { contentType: "application/pidf+xml" });
+    expect(alice.transportSendSpy.mock.lastCall?.[0]).toContain("\r\nContent-Type: application/pidf+xml\r\n");
+    await publisher.publish("two");
     expect(alice.transportSendSpy.mock.lastCall?.[0]).toContain("\r\nContent-Type: text/plain\r\n");
     await publisher.dispose();
   });

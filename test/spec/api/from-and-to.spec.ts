@@ -4,7 +4,7 @@ import {
   Messager,
   Publisher,
   Registerer,
-  RegistererOptions,
+  RequestParty,
   SessionState,
   UserAgent
 } from "../../../lib/api/index.js";
@@ -29,15 +29,16 @@ function uri(value: string): URI {
 }
 
 /** The options which ask for it. */
-function options({ fromUri, fromName, toUri, toName }: Wish): Pick<RegistererOptions, "params"> {
-  return {
-    params: {
-      ...(fromUri !== undefined && { fromUri: uri(fromUri) }),
-      ...(fromName !== undefined && { fromDisplayName: fromName }),
-      ...(toUri !== undefined && { toUri: uri(toUri) }),
-      ...(toName !== undefined && { toDisplayName: toName })
-    }
-  };
+function options({ fromUri, fromName, toUri, toName }: Wish): { from?: RequestParty; to?: RequestParty } {
+  return { from: party(fromUri, fromName), to: party(toUri, toName) };
+}
+
+/** What is not given is there as undefined, which has to be as good as not there. */
+function party(uriGiven: string | undefined, displayName: string | undefined): RequestParty | undefined {
+  if (uriGiven === undefined && displayName === undefined) {
+    return undefined;
+  }
+  return { uri: uriGiven === undefined ? undefined : uri(uriGiven), displayName };
 }
 
 const ALICE = '"Alice" <sip:alice@example.com>';

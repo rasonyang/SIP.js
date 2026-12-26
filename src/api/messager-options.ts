@@ -1,4 +1,4 @@
-import { URI } from "../grammar/uri.js";
+import { RequestParty } from "./request-party.js";
 
 /**
  * Options for {@link Messager} constructor.
@@ -7,12 +7,8 @@ import { URI } from "../grammar/uri.js";
 export interface MessagerOptions {
   /** Array of extra headers added to the MESSAGE. */
   extraHeaders?: Array<string>;
-  /** @deprecated TODO: provide alternative. */
-  params?: {
-    fromDisplayName?: string;
-    fromTag?: string;
-    fromUri?: string | URI;
-    toDisplayName?: string;
-    toUri?: string | URI;
-  };
+  /** The URI and the display name in the From header. What is not given is taken from the user agent. */
+  from?: RequestParty;
+  /** The URI and the display name in the To header. Without a URI it has the target. */
+  to?: RequestParty;
 }

@@ -6,6 +6,11 @@ This fork is maintained on its own and has versions of its own, starting with `0
 
 What was deprecated is removed. An application which uses none of it sends the same messages as before.
 
+### Added
+
+- `from` and `to` in the options of `Inviter`, `Messager`, `Registerer` and `Publisher`: the URI and the display name in the From and the To header, each of the new type `RequestParty`, `{ uri?: URI; displayName?: string }`. An empty `displayName` sends no name, and without one the name of the user agent is sent in From. An anonymous call ignores `from`.
+- `contentType` in `PublisherPublishOptions`: the type of the content which is published. The default is `text/plain`. Content which is sent again after a 412 or a 423 has the type it had.
+
 ### Removed
 
 **TypeScript reports a removed option only where it is written in an object literal**, not in a variable which is passed on, and never within `transportOptions`, which has no type. An option which is still given is ignored without a word, and this is what you notice:
@@ -13,6 +18,8 @@ What was deprecated is removed. An application which uses none of it sends the s
 - `wsServers` without `server`: the user agent is not created, the constructor throws "Invalid WebSocket Server URL".
 - `reconnectionAttempts` of the user agent, or `maxReconnectionAttempts` of the transport: **it no longer reconnects**.
 - `instanceId` of the registerer: the REGISTER has no `reg-id` and no `+sip.instance`.
+- `params`: From and To have what they have without it.
+- `contentType` in the constructor of the publisher: the content is sent as `text/plain`.
 
 With a replacement:
 
@@ -26,6 +33,8 @@ With a replacement:
 | `RegistererOptions.instanceId` | `UserAgentOptions.instanceId` together with `RegistererOptions.regId`. `instanceId` alone set `regId` to 1 |
 | `UserAgentOptions.reconnectionAttempts`, `reconnectionDelay` | `onDisconnect(error)` of the delegate and `userAgent.reconnect()`, see the example in [docs/api.md](https://github.com/rasonyang/SIP.js/blob/v0.23.0/docs/api.md). The options of the same name of `SessionManager` and `SimpleUser` stay |
 | `PublisherOptions.body` | `publish(content)`. The option had no effect |
+| `params` of `InviterOptions`, `MessagerOptions`, `RegistererOptions` and `PublisherOptions` | `from` and `to`. `fromUri` is `from.uri`, `fromDisplayName` is `from.displayName`, `toUri` is `to.uri`, `toDisplayName` is `to.displayName`. `UserAgent.makeURI()` makes a URI from a string, which is no longer taken. `fromTag` has no replacement: the library makes the tag |
+| `PublisherOptions.contentType` | `publish(content, { contentType })`, each time |
 | The transport options `wsServers`, `maxReconnectionAttempts`, `reconnectionTimeout` | `server`, and as for `reconnectionAttempts`, `reconnectionDelay` |
 
 Without a replacement:

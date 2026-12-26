@@ -1,4 +1,4 @@
-import { URI } from "../grammar/uri.js";
+import { RequestParty } from "./request-party.js";
 import { SessionDescriptionHandlerModifier, SessionDescriptionHandlerOptions } from "./session-description-handler.js";
 import { SessionOptions } from "./session-options.js";
 
@@ -20,14 +20,13 @@ export interface InviterOptions extends SessionOptions {
   extraHeaders?: Array<string>;
   /** If true, send INVITE without SDP. Default is false. */
   inviteWithoutSdp?: boolean;
-  /** @deprecated TODO: provide alternative. */
-  params?: {
-    fromDisplayName?: string;
-    fromTag?: string;
-    fromUri?: string | URI;
-    toDisplayName?: string;
-    toUri?: string | URI;
-  };
+  /**
+   * The URI and the display name in the From header. What is not given is taken from the user agent.
+   * An anonymous call ignores it.
+   */
+  from?: RequestParty;
+  /** The URI and the display name in the To header. Without a URI it has the target. */
+  to?: RequestParty;
   /** @deprecated TODO: provide alternative. */
   renderbody?: string;
   /** @deprecated TODO: provide alternative. */

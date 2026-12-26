@@ -1,4 +1,5 @@
 import { URI } from "../grammar/uri.js";
+import { RequestParty } from "./request-party.js";
 
 /**
  * Options for {@link Registerer} constructor.
@@ -20,14 +21,10 @@ export interface RegistererOptions {
    */
   logConfiguration?: boolean;
 
-  /** @deprecated TODO: provide alternative. */
-  params?: {
-    fromDisplayName?: string;
-    fromTag?: string;
-    fromUri?: URI;
-    toDisplayName?: string;
-    toUri?: URI;
-  };
+  /** The URI and the display name in the From header. What is not given is taken from the user agent. */
+  from?: RequestParty;
+  /** The URI and the display name in the To header. Without a URI it has the one of the user agent. */
+  to?: RequestParty;
 
   /**
    * Value to provide with "reg-id" Contact parameter. The "+sip.instance" parameter is sent along with it
