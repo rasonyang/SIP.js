@@ -2,6 +2,29 @@
 
 This fork is maintained on its own and has versions of its own, starting with `0.22.0`. It is released on GitHub only, see [RELEASE.md](RELEASE.md).
 
+## 1.0.0
+
+One fix since `0.23.0`. No option, name or path has changed, so an application which runs with `0.23.0` needs no change. From `0.22.0`, see also what `0.23.0` removed.
+
+### Fixed
+
+- A NOTIFY which arrives after an incoming call was declined or cancelled, but before the peer's ACK, is answered with a 481. It got no response before. The application is not told. ([#23](https://github.com/rasonyang/SIP.js/issues/23))
+
+### Changed
+
+- The default `User-Agent` header is `SIP.js/1.0.0`.
+
+### Known issues
+
+None of them is new, `0.22.0` and `0.23.0` have them too.
+
+- [#7](https://github.com/rasonyang/SIP.js/issues/7): after a refused upgrade to video the camera stays on, and every later offer has video again.
+- [#8](https://github.com/rasonyang/SIP.js/issues/8): audio is lost when video in the first media section is removed or paused.
+- [#10](https://github.com/rasonyang/SIP.js/issues/10): `SessionManager` and the BroadSoft helpers do not know of each other's hold. Resume a call in the way it was held.
+- [#50](https://github.com/rasonyang/SIP.js/issues/50): a `Publisher` throws an error which the application cannot catch when a response does not fit its state, for example the second of two refused ones.
+- [#55](https://github.com/rasonyang/SIP.js/issues/55): **an anonymous call gives the caller's name away.** Only the first INVITE is anonymous, the later requests of the call have the `displayName` of the user agent in From. To avoid it, leave that option empty and set `from.displayName` for the other calls.
+- [#56](https://github.com/rasonyang/SIP.js/issues/56): the INVITE after a REFER can have `Contact` and `Allow` twice, and after a second REFER in the same call also `Replaces` and `Referred-By` of the first. To avoid it, set `onRefer` in the delegate of the session, and pass a new options object to `makeInviter()` each time.
+
 ## 0.23.0
 
 What was deprecated is removed. An application which uses none of it sends the same messages as before, except for what is under "Fixed" and "Changed".

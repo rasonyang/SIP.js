@@ -117,7 +117,7 @@ userAgent.start().then(() => {
 This is a fork of [onsip/SIP.js](https://github.com/onsip/SIP.js) with versions of its own, see the [changelog](https://github.com/rasonyang/SIP.js/blob/main/CHANGELOG.md). It is not published to npm: `npm install sip.js` installs the original. The package is attached to each [release](https://github.com/rasonyang/SIP.js/releases):
 
 ```sh
-npm install https://github.com/rasonyang/SIP.js/releases/download/v0.23.0/sip.js-0.23.0.tgz
+npm install https://github.com/rasonyang/SIP.js/releases/download/v1.0.0/sip.js-1.0.0.tgz
 ```
 
 ## Building, Development and Testing
