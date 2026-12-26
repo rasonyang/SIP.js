@@ -1,7 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable @typescript-eslint/explicit-function-return-type */
 /* eslint-disable no-console */
-/* eslint-disable @typescript-eslint/no-use-before-define */
 import {
   SessionDescriptionHandlerOptions,
   SimpleUser,

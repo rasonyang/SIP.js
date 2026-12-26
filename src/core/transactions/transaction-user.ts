@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-interface */
 import { TransportError } from "../exceptions/transport-error.js";
 import { LoggerFactory } from "../log/logger-factory.js";
 import { IncomingResponseMessage } from "../messages/incoming-response-message.js";

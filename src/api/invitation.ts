@@ -420,7 +420,6 @@ export class Invitation extends Session {
    * @param message - CANCEL message.
    * @internal
    */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   public _onCancel(message: IncomingRequestMessage): void {
     this.logger.log("Invitation._onCancel");
 
@@ -735,9 +734,7 @@ export class Invitation extends Session {
             ...existingDelegate,
             onPrack: (request): void => {
               prackRequest = request;
-              // eslint-disable-next-line @typescript-eslint/no-use-before-define
               clearTimeout(prackWaitTimeoutTimer);
-              // eslint-disable-next-line @typescript-eslint/no-use-before-define
               clearTimeout(rel1xxRetransmissionTimer);
               if (!this.waitingForPrack) {
                 return;
@@ -764,7 +761,6 @@ export class Invitation extends Session {
             }
             this.waitingForPrack = false;
             this.logger.warn("No PRACK received, rejecting INVITE.");
-            // eslint-disable-next-line @typescript-eslint/no-use-before-define
             clearTimeout(rel1xxRetransmissionTimer);
             this.reject({ statusCode: 504 })
               .then(() => reject(new SessionTerminatedError()))
@@ -781,7 +777,6 @@ export class Invitation extends Session {
               reject(error);
               return;
             }
-            // eslint-disable-next-line @typescript-eslint/no-use-before-define
             rel1xxRetransmissionTimer = setTimeout(rel1xxRetransmission, (timeout *= 2));
           };
           let timeout = Timers.T1;

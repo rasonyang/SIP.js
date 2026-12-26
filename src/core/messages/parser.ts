@@ -1,4 +1,3 @@
-/* eslint-disable no-inner-declarations */
 /* eslint-disable @typescript-eslint/no-namespace */
 import { Grammar } from "../../grammar/grammar.js";
 import { Logger } from "../log/logger.js";
@@ -224,7 +223,6 @@ export namespace Parser {
     // Loop over every line in data. Detect the end of each header and parse
     // it or simply add to the headers collection.
     let bodyStart: number;
-    // eslint-disable-next-line no-constant-condition
     while (true) {
       headerEnd = getHeader(data, headerStart);
 

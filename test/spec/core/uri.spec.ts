@@ -361,14 +361,12 @@ describe("Core URI", () => {
     itsMethod("parses header list x-header-1", "getHeader", "x-header-1", ["AaA1", "AAA2"]);
     itsMethod("parses header X-HEADER-2", "getHeader", "X-HEADER-2", ["BbB"]);
     itsMethod('doesn\'t parse missing header "nooo"', "getHeader", "nooo", undefined);
-    // eslint-disable-next-line max-len
     itsMethod(
       "correctly toString()s itself",
       "toString",
       undefined,
       "sip:aliCE@versatica.com:6060;transport=tcp;foo=ABc;baz?X-Header-1=AaA1&X-Header-1=AAA2&X-Header-2=BbB"
     );
-    // eslint-disable-next-line max-len
     itsMethod(
       "correctly toRaw()s itself",
       "toRaw",

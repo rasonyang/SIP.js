@@ -376,12 +376,10 @@ export class UserAgentClient implements OutgoingRequest {
       onStateChange: (newState) => {
         if (newState === TransactionState.Terminated) {
           // Remove the terminated transaction from the core.
-          // eslint-disable-next-line @typescript-eslint/no-use-before-define
           this.core.userAgentClients.delete(userAgentClientId);
           // FIXME: HACK: Our transaction may have been swapped out with a new one
           // post authentication (see above), so make sure to only to dispose of
           // ourselves if this terminating transaction is our current transaction.
-          // eslint-disable-next-line @typescript-eslint/no-use-before-define
           if (transaction === this._transaction) {
             this.dispose();
           }

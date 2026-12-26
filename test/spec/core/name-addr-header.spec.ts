@@ -99,7 +99,6 @@ describe("Core NameAddrHeader", () => {
     });
   });
 
-  // eslint-disable-next-line max-len
   const toParse =
     '"Iñaki ðđøþ" <SIP:%61liCE@versaTICA.Com:6060;TRansport=TCp;Foo=ABc;baz?X-Header-1=AaA1&X-Header-2=BbB&x-header-1=AAA2>;QWE=QWE;ASd';
 
@@ -140,7 +139,6 @@ describe("Core NameAddrHeader", () => {
     it("can set the display name to " + newDispName2, () => {
       header.displayName = newDispName2;
       expect(header.displayName).toStrictEqual(newDispName2);
-      // eslint-disable-next-line max-len
       expect(header.toString()).toStrictEqual(
         "<sip:aliCE@versatica.com:6060;transport=tcp;foo=ABc;baz?X-Header-1=AaA1&X-Header-1=AAA2&X-Header-2=BbB>;qwe=QWE;asd"
       );

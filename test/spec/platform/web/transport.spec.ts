@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable @typescript-eslint/no-use-before-define */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Server, WebSocket } from "mock-socket";
 

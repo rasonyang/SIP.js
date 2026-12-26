@@ -12,7 +12,7 @@ export default defineConfig([
     files: ["**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.recommended, prettier],
     plugins: { "tree-shaking": fixupPluginRules(treeShaking) },
-    linterOptions: { reportUnusedDisableDirectives: "off" },
+    linterOptions: { reportUnusedDisableDirectives: "error" },
     rules: {
       "no-console": "error",
       // The options of the public API are interfaces, also when they are empty.

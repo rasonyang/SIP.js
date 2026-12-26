@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
-/* eslint-disable @typescript-eslint/unbound-method */
 import {
   ClientTransaction,
   ClientTransactionUser,
@@ -79,7 +78,6 @@ const makeMockOutgoingRequest = (ruri: URI = defaultURI): Mocked<OutgoingRequest
     request.headers.via = [branch];
   });
   request.headers = {};
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
   return request as Mocked<OutgoingRequestMessage>;
 };
 

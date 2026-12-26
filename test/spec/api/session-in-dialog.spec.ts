@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
-/* eslint-disable @typescript-eslint/no-use-before-define */
 import {
   Invitation,
   Inviter,
@@ -136,7 +135,6 @@ describe("API Session In-Dialog", () => {
               throw new Error("Session dialog undefined.");
             }
             invitation.dialog.delegate = delegate; // restore dialog delegate
-            // eslint-disable-next-line max-len
             const extraHeaders = [
               `Proxy-Authenticate: Digest realm="example.com", nonce="5cc8bf5800003e0181297d67d3a2e41aa964192a05e30fc4", qop="auth"`
             ];

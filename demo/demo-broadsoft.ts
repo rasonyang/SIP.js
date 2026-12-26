@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-use-before-define */
 /* eslint-disable no-console */
 /**
  * BroadSoft Extensions Integration Test Demo
