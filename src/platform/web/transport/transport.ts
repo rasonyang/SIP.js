@@ -52,35 +52,6 @@ export class Transport implements TransportDefinition {
     // logger
     this.logger = logger;
 
-    // guard deprecated options (remove this in version 16.x)
-    if (options) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const optionsDeprecated: any = options;
-      const wsServersDeprecated: string | Array<string> | undefined = optionsDeprecated?.wsServers;
-      const maxReconnectionAttemptsDeprecated: number | undefined = optionsDeprecated?.maxReconnectionAttempts;
-      if (wsServersDeprecated !== undefined) {
-        const deprecatedMessage =
-          `The transport option "wsServers" as has apparently been specified and has been deprecated. ` +
-          "It will no longer be available starting with SIP.js release 0.16.0. Please update accordingly.";
-        this.logger.warn(deprecatedMessage);
-      }
-      if (maxReconnectionAttemptsDeprecated !== undefined) {
-        const deprecatedMessage =
-          `The transport option "maxReconnectionAttempts" as has apparently been specified and has been deprecated. ` +
-          "It will no longer be available starting with SIP.js release 0.16.0. Please update accordingly.";
-        this.logger.warn(deprecatedMessage);
-      }
-      // hack
-      if (wsServersDeprecated && !options.server) {
-        if (typeof wsServersDeprecated === "string") {
-          options.server = wsServersDeprecated;
-        }
-        if (wsServersDeprecated instanceof Array) {
-          options.server = wsServersDeprecated[0];
-        }
-      }
-    }
-
     // initialize configuration
     this.configuration = {
       // start with the default option values

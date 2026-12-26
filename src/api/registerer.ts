@@ -88,15 +88,6 @@ export class Registerer {
     }
     this.options.registrar = this.options.registrar.clone();
 
-    // Set instanceId and regId conditional defaults and validate
-    if (this.options.regId && !this.options.instanceId) {
-      this.options.instanceId = this.userAgent.instanceId;
-    } else if (!this.options.regId && this.options.instanceId) {
-      this.options.regId = 1;
-    }
-    if (this.options.instanceId && Grammar.parse(this.options.instanceId, "uuid") === -1) {
-      throw new Error("Invalid instanceId.");
-    }
     if (this.options.regId && this.options.regId < 0) {
       throw new Error("Invalid regId.");
     }
@@ -164,7 +155,6 @@ export class Registerer {
       extraContactHeaderParams: [],
       extraHeaders: [],
       logConfiguration: true,
-      instanceId: "",
       params: {},
       regId: 0,
       registrar: new URI("sip", "anonymous", "anonymous.invalid"),
@@ -652,9 +642,9 @@ export class Registerer {
    */
   private generateContactHeader(expires: number): string {
     let contact = this.userAgent.contact.toString({ register: true });
-    if (this.options.regId && this.options.instanceId) {
+    if (this.options.regId) {
       contact += ";reg-id=" + this.options.regId;
-      contact += ';+sip.instance="<urn:uuid:' + this.options.instanceId + '>"';
+      contact += ';+sip.instance="<urn:uuid:' + this.userAgent.instanceId + '>"';
     }
 
     if (this.options.extraContactHeaderParams) {

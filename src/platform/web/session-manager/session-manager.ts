@@ -360,50 +360,6 @@ export class SessionManager {
   }
 
   /**
-   * The local audio track, if available.
-   * @param session - Session to get track from.
-   * @deprecated Use localMediaStream and get track from the stream.
-   */
-  public getLocalAudioTrack(session: Session): MediaStreamTrack | undefined {
-    return this.getLocalMediaStream(session)
-      ?.getTracks()
-      .find((track) => track.kind === "audio");
-  }
-
-  /**
-   * The local video track, if available.
-   * @param session - Session to get track from.
-   * @deprecated Use localMediaStream and get track from the stream.
-   */
-  public getLocalVideoTrack(session: Session): MediaStreamTrack | undefined {
-    return this.getLocalMediaStream(session)
-      ?.getTracks()
-      .find((track) => track.kind === "video");
-  }
-
-  /**
-   * The remote audio track, if available.
-   * @param session - Session to get track from.
-   * @deprecated Use remoteMediaStream and get track from the stream.
-   */
-  public getRemoteAudioTrack(session: Session): MediaStreamTrack | undefined {
-    return this.getRemoteMediaStream(session)
-      ?.getTracks()
-      .find((track) => track.kind === "audio");
-  }
-
-  /**
-   * The remote video track, if available.
-   * @param session - Session to get track from.
-   * @deprecated Use remoteMediaStream and get track from the stream.
-   */
-  public getRemoteVideoTrack(session: Session): MediaStreamTrack | undefined {
-    return this.getRemoteMediaStream(session)
-      ?.getTracks()
-      .find((track) => track.kind === "video");
-  }
-
-  /**
    * Connect.
    * @remarks
    * If not started, starts the UserAgent connecting the WebSocket Transport.

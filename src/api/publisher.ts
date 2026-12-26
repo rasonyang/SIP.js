@@ -21,6 +21,8 @@ export class Publisher {
   private event: string;
   private options: PublisherOptions;
   private target: URI;
+  /** The content published last, which is sent again after a 412 or a 423. */
+  private content: string | undefined;
   private pubRequestBody: string | undefined;
   private pubRequestExpires: number;
   private pubRequestEtag: string | undefined;
@@ -74,17 +76,6 @@ export class Publisher {
     const params = options.params || {};
     const fromURI = params.fromUri ? params.fromUri : userAgent.userAgentCore.configuration.aor;
     const toURI = params.toUri ? params.toUri : targetURI;
-    let body: Body | undefined;
-    if (options.body && options.contentType) {
-      const contentDisposition = "render";
-      const contentType = options.contentType;
-      const content = options.body;
-      body = {
-        contentDisposition,
-        contentType,
-        content
-      };
-    }
     const extraHeaders = (options.extraHeaders || []).slice();
 
     // Build the request
@@ -94,8 +85,7 @@ export class Publisher {
       fromURI,
       toURI,
       params,
-      extraHeaders,
-      body
+      extraHeaders
     );
 
     // Identifier
@@ -158,8 +148,8 @@ export class Publisher {
     }
 
     // is Initial or Modify request
-    this.options.body = content;
-    this.pubRequestBody = this.options.body;
+    this.content = content;
+    this.pubRequestBody = content;
 
     if (this.pubRequestExpires === 0) {
       // This is Initial request after unpublish
@@ -240,10 +230,10 @@ export class Publisher {
         if (this.pubRequestEtag !== undefined && this.pubRequestExpires !== 0) {
           this.logger.warn("412 response to PUBLISH, recovering");
           this.pubRequestEtag = undefined;
-          if (this.options.body === undefined) {
+          if (this.content === undefined) {
             throw new Error("Body undefined.");
           }
-          this.publish(this.options.body);
+          this.publish(this.content);
         } else {
           this.logger.warn("412 response to PUBLISH, recovery failed");
           this.pubRequestExpires = 0;
@@ -258,10 +248,10 @@ export class Publisher {
           if (typeof minExpires === "number" || minExpires > this.pubRequestExpires) {
             this.logger.warn("423 code in response to PUBLISH, adjusting the Expires value and trying to recover");
             this.pubRequestExpires = minExpires;
-            if (this.options.body === undefined) {
+            if (this.content === undefined) {
               throw new Error("Body undefined.");
             }
-            this.publish(this.options.body);
+            this.publish(this.content);
           } else {
             this.logger.warn("Bad 423 response Min-Expires header received for PUBLISH");
             this.pubRequestExpires = 0;

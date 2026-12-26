@@ -60,11 +60,6 @@ export class NonInviteClientTransaction extends ClientTransaction {
     super.dispose();
   }
 
-  /** Transaction kind. Deprecated. */
-  get kind(): string {
-    return "nict";
-  }
-
   /**
    * Handler for incoming responses from the transport which match this transaction.
    * @param response - The incoming response.
