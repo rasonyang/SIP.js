@@ -676,10 +676,13 @@ export class Registerer {
 
     // Re-Register before the expiration interval has elapsed.
     // For that, calculate the delay as a percentage of the expiration time
-    this.registrationTimer = setTimeout(() => {
-      this.registrationTimer = undefined;
-      this.register();
-    }, (this.refreshFrequency / 100) * expires * 1000);
+    this.registrationTimer = setTimeout(
+      () => {
+        this.registrationTimer = undefined;
+        this.register();
+      },
+      (this.refreshFrequency / 100) * expires * 1000
+    );
 
     // We are unregistered if the registration expires.
     this.registrationExpiredTimer = setTimeout(() => {

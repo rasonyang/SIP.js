@@ -25,7 +25,10 @@ import { connectUserFake, makeUserFake, UserFake } from "../../support/user-fake
 import { soon } from "../../support/core/utils.js";
 
 class NotifierDialog extends Dialog {
-  constructor(protected core: UserAgentCore, protected dialogState: DialogState) {
+  constructor(
+    protected core: UserAgentCore,
+    protected dialogState: DialogState
+  ) {
     super(core, dialogState);
   }
 }
