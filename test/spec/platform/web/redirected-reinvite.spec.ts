@@ -187,6 +187,17 @@ describe("Redirected re-INVITE with the web session description handler", () => 
         expect(await inTime(next)).toBe("accept 200");
       });
 
+      it("calls onRedirect and logs no error if the call was ended before the redirect", async () => {
+        const error = spyOn(me["logger"], "error").and.callThrough();
+        redirectNext(mine.transport);
+        const outcome = new Promise<string>((resolve) => {
+          void me.invite({ ...hold, requestDelegate: { onRedirect: () => resolve("redirect") } }).then(() => me.bye());
+        });
+        expect(await inTime(outcome)).toBe("redirect");
+        expect(me.state).toBe(SessionState.Terminated);
+        expect(error.calls.allArgs()).toEqual([]);
+      });
+
       it("reports the redirect to the delegate given to applyHoldAction() and applyTalkAction()", async () => {
         const outcome = (action: (delegate: SessionInviteOptions["requestDelegate"]) => Promise<void>) =>
           inTime(

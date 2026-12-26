@@ -148,7 +148,7 @@ import { Web } from "sip.js";
 // The Session.sessionDescriptionHandlerOptionsReInvite property
 // may be used to pass options to the SessionDescriptionHandler.
 const sessionDescriptionHandlerOptions: Web.SessionDescriptionHandlerOptions = {
-  hold: true; // set to false to "unhold" session
+  hold: true, // set to false to "unhold" session
 }
 session.sessionDescriptionHandlerOptionsReInvite = sessionDescriptionHandlerOptions;
 
@@ -156,6 +156,9 @@ const options: SessionInviteOptions = {
   requestDelegate: {
     onAccept: (): void => {
       // session is on hold
+    },
+    onRedirect: (): void => {
+      // re-invite request was redirected, which is not followed, call not on hold
     },
     onReject: (): void => {
       // re-invite request was rejected, call not on hold

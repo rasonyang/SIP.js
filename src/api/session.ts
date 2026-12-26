@@ -442,7 +442,12 @@ export abstract class Session {
       this._sessionDescriptionHandlerOptionsReInvite = priorOptions;
       // If an offer of the peer arrived before ours could be sent, it takes the place of ours. Should it not be
       // possible to answer it, then onInviteRequest() rolls back whichever of the two has been applied.
-      if (!rollbackOffer || this.dialog?.signalingState === SignalingState.HaveRemoteOffer) {
+      // If the session was terminated while the re-INVITE was outstanding, there is nothing left to roll back.
+      if (
+        !rollbackOffer ||
+        this.state === SessionState.Terminated ||
+        this.dialog?.signalingState === SignalingState.HaveRemoteOffer
+      ) {
         this.pendingReinvite = false;
         return Promise.resolve();
       }

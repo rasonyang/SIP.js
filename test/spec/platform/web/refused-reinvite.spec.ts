@@ -414,6 +414,17 @@ describe("Refused re-INVITE with the web session description handler", () => {
         expect(me.state).toBe(SessionState.Terminated);
       });
 
+      it("calls onReject and logs no error if the call was ended before the refusal", async () => {
+        const error = spyOn(me["logger"], "error").and.callThrough();
+        refuseNext(mine.transport, 488);
+        const outcome = new Promise<string>((resolve) => {
+          void me.invite({ ...hold, requestDelegate: { onReject: () => resolve("refused") } }).then(() => me.bye());
+        });
+        expect(await inTime(outcome)).toBe("refused");
+        expect(me.state).toBe(SessionState.Terminated);
+        expect(error.calls.allArgs()).toEqual([]);
+      });
+
       it("reports that a re-INVITE could not be sent if the peer hangs up during the repair", async () => {
         holdBackAck(theirs.transport, mine.transport);
         void reinvite(peer);
