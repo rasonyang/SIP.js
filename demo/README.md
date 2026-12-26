@@ -11,7 +11,7 @@ npm run build-demo
 
 ## Running
 
-The demos will run in Chrome, Firefox, or other web browsers which supports WebRTC.
+The demos will run in Chrome, Edge and Safari.
 
 In your web browser, open the `index.html` file in this directory to run the demos.
 

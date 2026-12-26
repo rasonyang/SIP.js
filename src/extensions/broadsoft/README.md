@@ -277,7 +277,6 @@ them after a hold.
 The remote control features require WebRTC support and work with the Web platform `SessionDescriptionHandler`. They have been tested with:
 
 - Chrome/Edge 90+
-- Firefox 88+
 - Safari 14+
 
 ## Notes

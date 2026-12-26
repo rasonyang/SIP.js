@@ -34,7 +34,7 @@ These integration tests validate the implementation of two BroadSoft extensions:
 
 - **Node.js**: v16 or later
 - **FreeSWITCH**: 1.10.x or later
-- **Web Browser**: Chrome, Firefox, or Safari (with WebRTC support)
+- **Web Browser**: Chrome, Edge or Safari
 
 ### FreeSWITCH Configuration
 

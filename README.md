@@ -9,7 +9,7 @@
 - Send DTMF RFC 2833 or SIP INFO
 - Share your screen or desktop
 - Written in TypeScript
-- Runs in all major web browsers
+- Runs in Chrome, Edge and Safari
 - Compatible with standards compliant servers including [Asterisk](https://www.asterisk.org/) and [FreeSWITCH](https://freeswitch.com/)
 
 ## Demo
