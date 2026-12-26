@@ -2,6 +2,7 @@
  * BroadSoft Auto-Answer Tests
  */
 
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { SessionTerminatedError } from "../../../../lib/api/exceptions/session-terminated.js";
 import { Invitation } from "../../../../lib/api/invitation.js";
 import { IncomingRequestMessage } from "../../../../lib/core/messages/incoming-request-message.js";
@@ -13,7 +14,7 @@ function makeInvitation(
   callInfo: string | undefined,
   state = "Initial"
 ): Invitation & {
-  accept: jasmine.Spy;
+  accept: Mock;
   fireStateChange: (newState: string) => void;
   setState: (newState: string) => void;
   stateListenerCount: () => number;
@@ -29,7 +30,7 @@ function makeInvitation(
       }
     } as unknown as IncomingRequestMessage,
     state,
-    accept: jasmine.createSpy("accept").and.returnValue(Promise.resolve()),
+    accept: vi.fn().mockReturnValue(Promise.resolve()),
     stateChange: {
       addListener: (listener: (newState: string) => void) => listeners.push(listener),
       removeListener: (listener: (newState: string) => void) => {
@@ -71,11 +72,11 @@ describe("BroadSoft Auto-Answer", () => {
 
   describe("handleAutoAnswer", () => {
     beforeEach(() => {
-      jasmine.clock().install();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     });
 
     afterEach(() => {
-      jasmine.clock().uninstall();
+      vi.useRealTimers();
     });
 
     it("should return false when auto-answer is disabled", () => {
@@ -90,7 +91,7 @@ describe("BroadSoft Auto-Answer", () => {
       expect(result).toBe(false);
     });
 
-    it("should schedule auto-answer with correct delay", (done) => {
+    it("should schedule auto-answer with correct delay", () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=2");
       const result = handleAutoAnswer(invitation, { enabled: true });
 
@@ -98,45 +99,36 @@ describe("BroadSoft Auto-Answer", () => {
       expect(invitation.accept).not.toHaveBeenCalled();
 
       // Not yet at 2 seconds
-      jasmine.clock().tick(1999);
+      vi.advanceTimersByTime(1999);
       expect(invitation.accept).not.toHaveBeenCalled();
 
       // Advance past 2 seconds
-      jasmine.clock().tick(2);
+      vi.advanceTimersByTime(2);
 
-      setTimeout(() => {
-        expect(invitation.accept).toHaveBeenCalled();
-        done();
-      }, 0);
-      jasmine.clock().tick(1);
+      expect(invitation.accept).toHaveBeenCalled();
     });
 
     it("should call onBeforeAutoAnswer callback", () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=1");
-      const beforeCallback = jasmine.createSpy("beforeCallback");
+      const beforeCallback = vi.fn();
       handleAutoAnswer(invitation, { enabled: true, onBeforeAutoAnswer: beforeCallback });
       expect(beforeCallback).toHaveBeenCalledWith(1);
     });
 
-    it("should call onAfterAutoAnswer callback after accepting", (done) => {
+    it("should call onAfterAutoAnswer callback after accepting", async () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=0");
-      const afterCallback = jasmine.createSpy("afterCallback");
+      const afterCallback = vi.fn();
       handleAutoAnswer(invitation, { enabled: true, onAfterAutoAnswer: afterCallback });
 
       // Answer after=0 means immediate
-      jasmine.clock().tick(0);
+      vi.advanceTimersByTime(0);
 
-      Promise.resolve()
-        .then(() => Promise.resolve())
-        .then(() => {
-          expect(afterCallback).toHaveBeenCalled();
-          done();
-        });
-
-      jasmine.clock().tick(1);
+      vi.advanceTimersByTime(1);
+      await Promise.resolve().then(() => Promise.resolve());
+      expect(afterCallback).toHaveBeenCalled();
     });
 
-    it("should still schedule when onBeforeAutoAnswer throws", (done) => {
+    it("should still schedule when onBeforeAutoAnswer throws", () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=0");
       const options: AutoAnswerOptions = {
         enabled: true,
@@ -147,42 +139,33 @@ describe("BroadSoft Auto-Answer", () => {
       const result = handleAutoAnswer(invitation, options);
       expect(result).not.toBe(false);
 
-      jasmine.clock().tick(0);
-      setTimeout(() => {
-        expect(invitation.accept).toHaveBeenCalled();
-        done();
-      }, 0);
-      jasmine.clock().tick(1);
+      vi.advanceTimersByTime(0);
+      expect(invitation.accept).toHaveBeenCalled();
     });
 
     it("should use delayOverride when provided", () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=5");
-      const beforeCallback = jasmine.createSpy("beforeCallback");
+      const beforeCallback = vi.fn();
       handleAutoAnswer(invitation, { enabled: true, delayOverride: 0, onBeforeAutoAnswer: beforeCallback });
       // Should use override delay of 0, not header value of 5
       expect(beforeCallback).toHaveBeenCalledWith(0);
     });
 
-    it("should not accept if session is already terminated", (done) => {
+    it("should not accept if session is already terminated", () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=0", "Terminated");
       handleAutoAnswer(invitation, { enabled: true });
 
-      jasmine.clock().tick(0);
-      jasmine.clock().tick(1);
+      vi.advanceTimersByTime(0);
+      vi.advanceTimersByTime(1);
 
-      setTimeout(() => {
-        expect(invitation.accept).not.toHaveBeenCalled();
-        done();
-      }, 10);
-      jasmine.clock().tick(11);
+      vi.advanceTimersByTime(11);
+      expect(invitation.accept).not.toHaveBeenCalled();
     });
 
     it("should ignore malformed answer-after values (1abc, negative, decimal)", () => {
       for (const value of ["1abc", "-5", "1.9", ""]) {
         const invitation = makeInvitation(`<sip:example.com>; answer-after=${value}`);
-        expect(handleAutoAnswer(invitation, { enabled: true }))
-          .withContext(`answer-after=${value}`)
-          .toBe(false);
+        expect(handleAutoAnswer(invitation, { enabled: true }), `answer-after=${value}`).toBe(false);
       }
     });
 
@@ -198,7 +181,7 @@ describe("BroadSoft Auto-Answer", () => {
       const result = handleAutoAnswer(invitation, { enabled: true });
       expect(result).not.toBe(false);
 
-      jasmine.clock().tick(60000);
+      vi.advanceTimersByTime(60000);
       expect(invitation.accept).not.toHaveBeenCalled();
     });
 
@@ -206,12 +189,11 @@ describe("BroadSoft Auto-Answer", () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=1");
       const result = handleAutoAnswer(invitation, { enabled: true });
       if (result === false) {
-        fail("expected a handle");
-        return;
+        expect.fail("expected a handle");
       }
       result.cancel();
 
-      jasmine.clock().tick(2000);
+      vi.advanceTimersByTime(2000);
       expect(invitation.accept).not.toHaveBeenCalled();
       // Listener cleaned up; cancel is idempotent
       expect(invitation.stateListenerCount()).toBe(0);
@@ -225,7 +207,7 @@ describe("BroadSoft Auto-Answer", () => {
       // User answers manually: state transitions Initial -> Establishing
       invitation.fireStateChange("Establishing");
 
-      jasmine.clock().tick(3000);
+      vi.advanceTimersByTime(3000);
       expect(invitation.accept).not.toHaveBeenCalled();
       expect(invitation.stateListenerCount()).toBe(0);
     });
@@ -236,70 +218,59 @@ describe("BroadSoft Auto-Answer", () => {
 
       invitation.fireStateChange("Terminated");
 
-      jasmine.clock().tick(3000);
+      vi.advanceTimersByTime(3000);
       expect(invitation.accept).not.toHaveBeenCalled();
     });
 
-    it("should not accept when state changed without notification (defensive timer guard)", (done) => {
+    it("should not accept when state changed without notification (defensive timer guard)", () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=0");
       handleAutoAnswer(invitation, { enabled: true });
       // State changes but no stateChange event fires (defensive path)
       invitation.setState("Establishing");
 
-      jasmine.clock().tick(0);
-      jasmine.clock().tick(1);
-      setTimeout(() => {
-        expect(invitation.accept).not.toHaveBeenCalled();
-        done();
-      }, 0);
-      jasmine.clock().tick(1);
+      vi.advanceTimersByTime(0);
+      vi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
+      expect(invitation.accept).not.toHaveBeenCalled();
     });
 
-    it("should log a cancel (not an error) and skip onAfterAutoAnswer when accept() loses the race to a CANCEL", (done) => {
+    it("should log a cancel (not an error) and skip onAfterAutoAnswer when accept() loses the race to a CANCEL", async () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=0");
-      invitation.accept.and.returnValue(Promise.reject(new SessionTerminatedError()));
+      invitation.accept.mockReturnValue(Promise.reject(new SessionTerminatedError()));
       const logger = {
-        log: jasmine.createSpy("log"),
-        warn: jasmine.createSpy("warn"),
-        error: jasmine.createSpy("error")
+        log: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn()
       };
-      const onAfterAutoAnswer = jasmine.createSpy("onAfterAutoAnswer");
+      const onAfterAutoAnswer = vi.fn();
       handleAutoAnswer(invitation, { enabled: true, logger, onAfterAutoAnswer } as unknown as AutoAnswerOptions);
 
-      jasmine.clock().tick(0);
-      jasmine.clock().tick(1);
-      Promise.resolve()
-        .then(() => Promise.resolve())
-        .then(() => {
-          expect(onAfterAutoAnswer).not.toHaveBeenCalled();
-          expect(logger.error).not.toHaveBeenCalled();
-          expect(logger.log).toHaveBeenCalledWith(
-            "[BroadSoft] Auto-answer canceled, invitation terminated before the answer was sent"
-          );
-          done();
-        });
-      jasmine.clock().tick(1);
+      vi.advanceTimersByTime(0);
+      vi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
+      await Promise.resolve().then(() => Promise.resolve());
+      expect(onAfterAutoAnswer).not.toHaveBeenCalled();
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.log).toHaveBeenCalledWith(
+        "[BroadSoft] Auto-answer canceled, invitation terminated before the answer was sent"
+      );
     });
 
-    it("should log accept() rejections instead of swallowing them silently", (done) => {
+    it("should log accept() rejections instead of swallowing them silently", async () => {
       const invitation = makeInvitation("<sip:example.com>; answer-after=0");
-      invitation.accept.and.returnValue(Promise.reject(new Error("Invalid session state")));
+      invitation.accept.mockReturnValue(Promise.reject(new Error("Invalid session state")));
       const logger = {
-        log: jasmine.createSpy("log"),
-        warn: jasmine.createSpy("warn"),
-        error: jasmine.createSpy("error")
+        log: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn()
       };
       handleAutoAnswer(invitation, { enabled: true, logger } as unknown as AutoAnswerOptions);
 
-      jasmine.clock().tick(0);
-      jasmine.clock().tick(1);
-      Promise.resolve()
-        .then(() => Promise.resolve())
-        .then(() => {
-          expect(logger.error).toHaveBeenCalled();
-          done();
-        });
-      jasmine.clock().tick(1);
+      vi.advanceTimersByTime(0);
+      vi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
+      await Promise.resolve().then(() => Promise.resolve());
+      expect(logger.error).toHaveBeenCalled();
     });
   });
 });

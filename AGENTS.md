@@ -14,7 +14,7 @@ A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own
 ## Commands
 
 - `npm run build` lints and writes `lib/`.
-- `npm test` runs all specs. They import from `lib/`, so build first. Until all have moved to Vitest (#24), a new spec is for the runner of its folder: Vitest for `test/spec/core` and `test/spec/api`, Karma for the others.
+- `npm test` runs all specs. They import from `lib/`, so build first. Until all have moved to Vitest (#24), a new spec is for the runner of its folder: Vitest for `test/spec/core`, `test/spec/api` and `test/spec/extensions`, Karma for the others.
 
 ## Rules
 

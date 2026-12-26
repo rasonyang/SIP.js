@@ -2,6 +2,7 @@
  * BroadSoft Remote Control Tests
  */
 
+import { describe, expect, it, vi, type Mock } from "vitest";
 import { IncomingNotifyRequest } from "../../../../lib/core/messages/methods/notify.js";
 import {
   handleRemoteControlNotification,
@@ -284,7 +285,7 @@ describe("BroadSoft Event: hold", () => {
   it("parseNotifyBodyFromNotification returns hold action for empty body", () => {
     const n = makeNotification("hold", "");
     const parsed = parseNotifyBodyFromNotification(n, BroadSoftEvent.Hold);
-    expect(parsed).toEqual({ event: BroadSoftEvent.Hold, action: HoldAction.Hold });
+    expect(parsed).toStrictEqual({ event: BroadSoftEvent.Hold, action: HoldAction.Hold });
   });
 
   it("isBroadSoftNotification recognizes hold", () => {
@@ -317,8 +318,8 @@ describe("BroadSoft Event: hold", () => {
     } as unknown as Session;
     await applyHoldAction(session);
     expect(invited).toBe(true);
-    expect(options.sessionDescriptionHandlerOptions as unknown).toEqual({ hold: true });
-    expect(options.sessionDescriptionHandlerModifiers).toEqual([]);
+    expect(options.sessionDescriptionHandlerOptions as unknown).toStrictEqual({ hold: true });
+    expect(options.sessionDescriptionHandlerModifiers).toStrictEqual([]);
 
     invited = false;
     const initial = {
@@ -333,13 +334,13 @@ describe("BroadSoft Event: hold", () => {
   });
 
   it("applyHoldAction passes the delegate to the re-INVITE", async () => {
-    const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
+    const invite = vi.fn().mockReturnValue(Promise.resolve());
     const session = { state: SessionState.Established, invite } as unknown as Session;
-    const requestDelegate = { onReject: jasmine.createSpy("onReject") };
+    const requestDelegate = { onReject: vi.fn() };
     await applyHoldAction(session, requestDelegate);
-    expect(invite.calls.mostRecent().args[0].requestDelegate).toBe(requestDelegate);
+    expect(invite.mock.lastCall?.[0].requestDelegate).toBe(requestDelegate);
     await applyHoldAction(session);
-    expect(invite.calls.mostRecent().args[0].requestDelegate).toBeUndefined();
+    expect(invite.mock.lastCall?.[0].requestDelegate).toBeUndefined();
   });
 
   it("holdModifier rewrites SDP directions", async () => {
@@ -365,7 +366,7 @@ describe("Call-Info malformed answer-after values", () => {
   it("ignores non-conforming values", () => {
     for (const value of ["1abc", "-5", "1.9", "", "abc"]) {
       const parsed = parseCallInfoHeader(`<sip:example.com>; answer-after=${value}`);
-      expect(parsed?.params.answerAfter).withContext(`answer-after=${value}`).toBeUndefined();
+      expect(parsed?.params.answerAfter, `answer-after=${value}`).toBeUndefined();
     }
   });
   it("keeps the last conforming value when the parameter is duplicated", () => {
@@ -379,10 +380,10 @@ describe("Call-Info malformed answer-after values", () => {
 });
 
 describe("applyTalkAction", () => {
-  function makeRingingInvitation(): Invitation & { accept: jasmine.Spy } {
+  function makeRingingInvitation(): Invitation & { accept: Mock } {
     // applyTalkAction requires an actual Invitation for the accept path
     const invitation = Object.create(Invitation.prototype);
-    invitation.accept = jasmine.createSpy("accept").and.returnValue(Promise.resolve());
+    invitation.accept = vi.fn().mockReturnValue(Promise.resolve());
     Object.defineProperty(invitation, "state", { value: SessionState.Initial });
     return invitation;
   }
@@ -395,12 +396,12 @@ describe("applyTalkAction", () => {
 
   it("rejects when accept() loses the race to a CANCEL", async () => {
     const invitation = makeRingingInvitation();
-    invitation.accept.and.returnValue(Promise.reject(new SessionTerminatedError()));
-    await expectAsync(applyTalkAction(invitation, TalkAction.Talk)).toBeRejectedWithError(SessionTerminatedError);
+    invitation.accept.mockReturnValue(Promise.reject(new SessionTerminatedError()));
+    await expect(applyTalkAction(invitation, TalkAction.Talk)).rejects.toThrow(SessionTerminatedError);
   });
 
   it("sends a resume re-INVITE when the session is Established", async () => {
-    const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
+    const invite = vi.fn().mockReturnValue(Promise.resolve());
     const session = {
       state: SessionState.Established,
       sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true }, hold: true },
@@ -408,16 +409,16 @@ describe("applyTalkAction", () => {
     } as unknown as Session;
     await applyTalkAction(session, TalkAction.Talk);
     expect(invite).toHaveBeenCalledTimes(1);
-    const options = invite.calls.mostRecent().args[0];
-    expect(options.sessionDescriptionHandlerOptions).toEqual({
+    const options = invite.mock.lastCall?.[0];
+    expect(options.sessionDescriptionHandlerOptions).toStrictEqual({
       constraints: { audio: true, video: true },
       hold: false
     });
-    expect(options.sessionDescriptionHandlerModifiers).toEqual([]);
+    expect(options.sessionDescriptionHandlerModifiers).toStrictEqual([]);
   });
 
   it("keeps the options which the application has set for re-INVITEs, as does applyHoldAction", async () => {
-    const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
+    const invite = vi.fn().mockReturnValue(Promise.resolve());
     const session = {
       state: SessionState.Established,
       sessionDescriptionHandlerOptions: { iceGatheringTimeout: 500, constraints: { audio: true } },
@@ -426,24 +427,24 @@ describe("applyTalkAction", () => {
     } as unknown as Session;
     const kept = { iceGatheringTimeout: 123, constraints: { audio: true } };
     await applyTalkAction(session, TalkAction.Talk);
-    expect(invite.calls.mostRecent().args[0].sessionDescriptionHandlerOptions).toEqual({ ...kept, hold: false });
+    expect(invite.mock.lastCall?.[0].sessionDescriptionHandlerOptions).toStrictEqual({ ...kept, hold: false });
     await applyHoldAction(session);
-    expect(invite.calls.mostRecent().args[0].sessionDescriptionHandlerOptions).toEqual({ ...kept, hold: true });
+    expect(invite.mock.lastCall?.[0].sessionDescriptionHandlerOptions).toStrictEqual({ ...kept, hold: true });
   });
 
   it("passes the delegate to the resume re-INVITE", async () => {
-    const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
+    const invite = vi.fn().mockReturnValue(Promise.resolve());
     const session = { state: SessionState.Established, invite } as unknown as Session;
-    const requestDelegate = { onReject: jasmine.createSpy("onReject") };
+    const requestDelegate = { onReject: vi.fn() };
     await applyTalkAction(session, TalkAction.Talk, requestDelegate);
-    expect(invite.calls.mostRecent().args[0].requestDelegate).toBe(requestDelegate);
+    expect(invite.mock.lastCall?.[0].requestDelegate).toBe(requestDelegate);
     await applyTalkAction(session, TalkAction.Talk);
-    expect(invite.calls.mostRecent().args[0].requestDelegate).toBeUndefined();
+    expect(invite.mock.lastCall?.[0].requestDelegate).toBeUndefined();
   });
 
   it("does not call the delegate when it accepts a ringing Invitation", async () => {
     const invitation = makeRingingInvitation();
-    const requestDelegate = jasmine.createSpyObj("OutgoingRequestDelegate", ["onAccept", "onReject"]);
+    const requestDelegate = { onAccept: vi.fn(), onReject: vi.fn() };
     await applyTalkAction(invitation, TalkAction.Talk, requestDelegate);
     expect(invitation.accept).toHaveBeenCalledTimes(1);
     expect(requestDelegate.onAccept).not.toHaveBeenCalled();
@@ -451,8 +452,8 @@ describe("applyTalkAction", () => {
   });
 
   it("does nothing while Establishing", async () => {
-    const invite = jasmine.createSpy("invite");
-    const accept = jasmine.createSpy("accept");
+    const invite = vi.fn();
+    const accept = vi.fn();
     const session = { state: SessionState.Establishing, invite, accept } as unknown as Session;
     await applyTalkAction(session, TalkAction.Talk);
     expect(invite).not.toHaveBeenCalled();
@@ -478,7 +479,7 @@ describe("handleRemoteControlNotify (request variant)", () => {
 
   it("applies SIP signaling (accepts a ringing Invitation) as documented", async () => {
     const invitation = Object.create(Invitation.prototype);
-    invitation.accept = jasmine.createSpy("accept").and.returnValue(Promise.resolve());
+    invitation.accept = vi.fn().mockReturnValue(Promise.resolve());
     Object.defineProperty(invitation, "state", { value: SessionState.Initial });
 
     const handled = await handleRemoteControlNotify(invitation, makeRequest("talk", ""), { enabled: true });
@@ -487,7 +488,7 @@ describe("handleRemoteControlNotify (request variant)", () => {
   });
 
   it("applies a hold re-INVITE for Event: hold on an Established session", async () => {
-    const invite = jasmine.createSpy("invite").and.returnValue(Promise.resolve());
+    const invite = vi.fn().mockReturnValue(Promise.resolve());
     const session = {
       state: SessionState.Established,
       sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true }, hold: false },
@@ -496,16 +497,16 @@ describe("handleRemoteControlNotify (request variant)", () => {
     const handled = await handleRemoteControlNotify(session, makeRequest("hold", ""), { enabled: true });
     expect(handled).toBe(true);
     expect(invite).toHaveBeenCalledTimes(1);
-    const options = invite.calls.mostRecent().args[0];
-    expect(options.sessionDescriptionHandlerOptions).toEqual({
+    const options = invite.mock.lastCall?.[0];
+    expect(options.sessionDescriptionHandlerOptions).toStrictEqual({
       constraints: { audio: true, video: true },
       hold: true
     });
-    expect(options.sessionDescriptionHandlerModifiers).toEqual([]);
+    expect(options.sessionDescriptionHandlerModifiers).toStrictEqual([]);
   });
 
   it("invokes the talk callback exactly once", async () => {
-    const onTalkEvent = jasmine.createSpy("onTalkEvent");
+    const onTalkEvent = vi.fn();
     const session = { state: SessionState.Terminated } as unknown as Session;
     await handleRemoteControlNotify(session, makeRequest("talk", ""), { enabled: true, onTalkEvent });
     expect(onTalkEvent).toHaveBeenCalledTimes(1);
@@ -514,7 +515,7 @@ describe("handleRemoteControlNotify (request variant)", () => {
 
   it("returns false and does nothing when disabled", async () => {
     const invitation = Object.create(Invitation.prototype);
-    invitation.accept = jasmine.createSpy("accept");
+    invitation.accept = vi.fn();
     Object.defineProperty(invitation, "state", { value: SessionState.Initial });
     const handled = await handleRemoteControlNotify(invitation, makeRequest("talk", ""), { enabled: false });
     expect(handled).toBe(false);
@@ -529,7 +530,7 @@ describe("handleRemoteControlNotify (request variant)", () => {
 
   it("survives a throwing callback and still applies the action", async () => {
     const invitation = Object.create(Invitation.prototype);
-    invitation.accept = jasmine.createSpy("accept").and.returnValue(Promise.resolve());
+    invitation.accept = vi.fn().mockReturnValue(Promise.resolve());
     Object.defineProperty(invitation, "state", { value: SessionState.Initial });
     const handled = await handleRemoteControlNotify(invitation, makeRequest("talk", ""), {
       enabled: true,

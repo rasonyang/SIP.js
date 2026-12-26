@@ -15,7 +15,7 @@ module.exports = function(config) {
 
     // list of files to exclude
     exclude: [
-      'test/spec/{core,api}/**' // run in Vitest
+      'test/spec/{core,api,extensions}/**' // run in Vitest
     ],
 
     // preprocess matching files before serving them to the browser
