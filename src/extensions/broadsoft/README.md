@@ -262,10 +262,10 @@ auto-accepts NOTIFYs with a 200 OK.
 ### Early-dialog NOTIFY
 
 BroadSoft servers (and FreeSWITCH's `uuid_phone_event`) deliver `Event: talk`
-NOTIFYs on the early dialog while the call is still ringing. SIP.js accepts
-`Event: talk`/`Event: hold` NOTIFYs during the `Initial` and `Establishing`
-session states for this reason; all other NOTIFY event packages retain the
-Established-only rule.
+NOTIFYs on the early dialog while the call is still ringing. For this reason
+SIP.js passes `Event: talk`/`Event: hold` NOTIFYs to the session delegate during
+the `Initial` and `Establishing` session states too. A NOTIFY with any other event
+is answered with a 200 OK in these states, and the delegate is not called.
 
 These two events are the default of `UserAgentOptions.remoteControlEvents`, so
 nothing has to be set. The same list decides which NOTIFYs are assigned to a call

@@ -79,8 +79,7 @@ describe("UserAgentOptions.remoteControlEvents", () => {
   it("replaces the default, for a NOTIFY while ringing", async () => {
     await startPhone({ remoteControlEvents: ["Answer-Now"] });
     const call = await ringingCall();
-    // No response to another event is the fault of https://github.com/rasonyang/SIP.js/issues/12.
-    expect(await notify(call, ["answer-now;id=1", "talk", "hold"])).toEqual([[200], [], []]);
+    expect(await notify(call, ["answer-now;id=1", "talk", "hold"])).toEqual([[200], [200], [200]]);
     expect(events).toEqual(["answer-now;id=1"]);
   });
 

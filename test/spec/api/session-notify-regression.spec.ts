@@ -1,9 +1,9 @@
 /**
  * Regression tests for the remote control NOTIFY in Session and Invitation:
  *
- * 1. Session.onNotifyRequest keeps the Established-only rule for generic NOTIFY,
- *    with a narrow carve-out for the remote control events (Event: talk/hold)
- *    during Initial/Establishing.
+ * 1. Session.onNotifyRequest passes a generic NOTIFY to the delegate only when Established.
+ *    During Initial/Establishing it accepts it without telling the delegate, with a narrow
+ *    carve-out for the remote control events (Event: talk/hold), which the delegate gets.
  * 2. Invitation early dialogs delegate ONLY NOTIFY, so the core's default responses
  *    for other in-dialog requests (BYE → 200, INFO → 469, MESSAGE → 200,
  *    re-INVITE → 488) remain in effect before the session is Established.
@@ -91,12 +91,12 @@ describe("Session.onNotifyRequest state rule", () => {
     expect(session.delegateNotifications.length).toBe(1);
   });
 
-  it("drops another NOTIFY during Initial (generic rule preserved)", () => {
+  it("accepts another NOTIFY during Initial without telling the delegate", () => {
     const session = makeSession(SessionState.Initial);
     const request = makeNotifyRequest("presence");
     dispatch(session, request);
     expect(session.delegateNotifications.length).toBe(0);
-    expect(request.accept).not.toHaveBeenCalled();
+    expect(request.accept).toHaveBeenCalledTimes(1);
   });
 
   it("drops a NOTIFY without an Event header during Establishing", () => {
@@ -111,6 +111,18 @@ describe("Session.onNotifyRequest state rule", () => {
       const session = makeSession(state);
       dispatch(session, makeNotifyRequest("talk"));
       expect(session.delegateNotifications.length).withContext(state).toBe(0);
+    }
+  });
+
+  it("accepts no NOTIFY while Terminating or Terminated", () => {
+    for (const state of [SessionState.Terminating, SessionState.Terminated]) {
+      for (const event of ["talk", "presence"]) {
+        const session = makeSession(state);
+        const request = makeNotifyRequest(event);
+        dispatch(session, request);
+        expect(request.accept).withContext(`${event} while ${state}`).not.toHaveBeenCalled();
+        expect(session.delegateNotifications.length).withContext(`${event} while ${state}`).toBe(0);
+      }
     }
   });
 });
