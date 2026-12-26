@@ -6,12 +6,33 @@ const banner = readFileSync(new URL("./build/banner.txt", import.meta.url), "utf
   .replace("{version}", version)
   .replace("{year}", new Date().getFullYear());
 
+const common = {
+  platform: "browser",
+  target: "es2022",
+  tsconfig: "src/tsconfig.json",
+  checks: { circularDependency: true },
+  failOnWarn: true
+};
+
+const lib = {
+  ...common,
+  name: "lib",
+  entry: ["src/**/*.ts"],
+  root: "src",
+  unbundle: true, // one file for each file in src, as applications import from lib/ directly
+  format: "esm",
+  outDir: "lib",
+  dts: true,
+  treeshake: false,
+  minify: false,
+  // Types may import each other in a circle. Only the code may not.
+  suppressWarnings: /Circular dependency: \S+\.d\.ts/
+};
+
 const bundle = (file, minify) => ({
+  ...common,
   name: "dist",
   entry: { sip: "src/index.ts" },
-  platform: "browser",
-  target: "es2017",
-  tsconfig: "src/tsconfig.json",
   format: "umd",
   globalName: "SIP",
   outDir: "dist",
@@ -20,9 +41,7 @@ const bundle = (file, minify) => ({
   minify,
   banner: `/*!\n${banner}*/`,
   // A page may load the bundle without a charset.
-  outputOptions: { entryFileNames: file, charset: "ascii" },
-  checks: { circularDependency: true },
-  failOnWarn: true
+  outputOptions: { entryFileNames: file, charset: "ascii" }
 });
 
-export default defineConfig([bundle("sip.js", false), bundle("sip.min.js", true)]);
+export default defineConfig([lib, bundle("sip.js", false), bundle("sip.min.js", true)]);
