@@ -4,7 +4,7 @@
 // Scoped from: https://github.com/cotag/ts-md5
 //
 
-/*
+/*!
 
 TypeScript Md5
 ==============
