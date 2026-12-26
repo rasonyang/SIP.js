@@ -2,7 +2,7 @@
 
 You just need to have [Node.js](http://nodejs.org/) and [Git](http://git-scm.com/).
 
-Development is currently being done using Node.js version 24.
+Development is currently being done using Node.js version 24. The build needs version 22.18 or later, 24.11 or later, or 26 and later, as [tsdown](https://tsdown.dev) does. The odd versions 23 and 25 do not work.
 
 ## How to build SIP.js
 

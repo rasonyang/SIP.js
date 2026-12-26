@@ -53,16 +53,16 @@
     "webpack-cli": "^4.10.0"
   },
   "engines": {
-    "node": ">=10.0"
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
   },
   "scripts": {
     "prepare": "npm run generate-grammar && npm run build-lib",
     "prebuild": "npm run lint",
     "build-bundles": "tsdown --filter dist && npm run copy-dist-files",
     "build-demo": "npm run build && webpack --progress --config demo/webpack.config.cjs",
-    "build-lib": "tsc -p src",
+    "build-lib": "tsdown --filter lib",
     "build-test": "tsc -p test",
-    "build": "npm run generate-grammar && npm run build-lib",
+    "build": "npm run generate-grammar && tsc -p src --noEmit && npm run build-lib",
     "build-and-test": "npm run build && npm run test",
     "copy-dist-files": "cp dist/sip.js dist/sip-$npm_package_version.js && cp dist/sip.min.js dist/sip-$npm_package_version.min.js",
     "generate-grammar": "node build/grammarGenerator.cjs",
