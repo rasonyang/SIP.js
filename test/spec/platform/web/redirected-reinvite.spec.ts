@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyHoldAction, applyTalkAction, holdModifier } from "../../../../lib/api/broadsoft/index.js";
 import { Invitation, Inviter, Session, SessionInviteOptions, SessionState } from "../../../../lib/api/index.js";
 import { IncomingResponse } from "../../../../lib/core/index.js";
@@ -8,7 +9,7 @@ import {
   SessionManager
 } from "../../../../lib/platform/web/index.js";
 import { TransportFake } from "../../../support/api/transport-fake.js";
-import { connectUserFake, makeUserFake, UserFake } from "../../../support/api/user-fake.js";
+import { connectUserFake, makeUserFake, UserFake } from "../../../support/user-fake.js";
 import { fakeMediaStreamFactory, localIceOptions } from "../../../support/platform/web/fake-media.js";
 
 /**
@@ -73,7 +74,7 @@ describe("Redirected re-INVITE with the web session description handler", () => 
   }
 
   function lastAnswerDirection(user: UserFake): string | undefined {
-    const messages: Array<string> = user.transportSendSpy.calls.allArgs().map((args) => args[0]);
+    const messages: Array<string> = user.transportSendSpy.mock.calls.map((args) => args[0]);
     const last = messages.filter((m) => /^SIP\/2.0 200/.test(m) && /^CSeq: \d+ INVITE/im.test(m)).pop();
     return /a=(sendrecv|sendonly|recvonly|inactive)/.exec(last || "")?.[1];
   }
@@ -189,14 +190,14 @@ describe("Redirected re-INVITE with the web session description handler", () => 
       });
 
       it("calls onRedirect and logs no error if the call was ended before the redirect", async () => {
-        const error = spyOn(me["logger"], "error").and.callThrough();
+        const error = vi.spyOn(me["logger"], "error");
         redirectNext(mine.transport);
         const outcome = new Promise<string>((resolve) => {
           void me.invite({ ...hold, requestDelegate: { onRedirect: () => resolve("redirect") } }).then(() => me.bye());
         });
         expect(await inTime(outcome)).toBe("redirect");
         expect(me.state).toBe(SessionState.Terminated);
-        expect(error.calls.allArgs()).toEqual([]);
+        expect(error.mock.calls).toStrictEqual([]);
       });
 
       it("reports the redirect to the delegate given to applyHoldAction() and applyTalkAction()", async () => {
@@ -229,7 +230,7 @@ describe("Redirected re-INVITE with the web session description handler", () => 
         sessionDescriptionHandlerFactoryOptions: localIceOptions
       }
     });
-    const onCallHold = jasmine.createSpy("onCallHold");
+    const onCallHold = vi.fn();
     manager.delegate = { onCallHold };
     await manager.connect();
     const carol = manager.userAgent.transport as TransportFake;
@@ -240,14 +241,14 @@ describe("Redirected re-INVITE with the web session description handler", () => 
     await sleep(500);
 
     const expectHeld = async (action: Promise<void>, held: boolean): Promise<void> => {
-      onCallHold.calls.reset();
+      onCallHold.mockClear();
       await action;
       await sleep(500);
-      expect(onCallHold.calls.allArgs()).toEqual([[session, held]]);
+      expect(onCallHold.mock.calls).toStrictEqual([[session, held]]);
       expect(manager.isHeld(session)).toBe(held);
       const pc = peerConnection(session);
-      expect(pc.getSenders().map((sender) => sender.track?.enabled)).toEqual([!held]);
-      expect(pc.getReceivers().map((receiver) => receiver.track.enabled)).toEqual([!held]);
+      expect(pc.getSenders().map((sender) => sender.track?.enabled)).toStrictEqual([!held]);
+      expect(pc.getReceivers().map((receiver) => receiver.track.enabled)).toStrictEqual([!held]);
     };
     redirectNext(carol);
     await expectHeld(manager.hold(session), false);

@@ -15,8 +15,11 @@ module.exports = function(config) {
 
     // list of files to exclude
     exclude: [
-      'test/spec/{core,api,extensions}/**' // run in Vitest
+      'test/spec/**' // run in Vitest
     ],
+
+    // there are none left; Karma itself goes with the last step of #24
+    failOnEmptyTestSuite: false,
 
     // preprocess matching files before serving them to the browser
     // available preprocessors: https://npmjs.org/browse/keyword/karma-preprocessor

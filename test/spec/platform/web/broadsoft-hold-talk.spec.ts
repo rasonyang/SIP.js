@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyHoldAction, applyTalkAction, holdModifier, resumeModifier } from "../../../../lib/api/broadsoft/index.js";
 import { TalkAction } from "../../../../lib/extensions/broadsoft/types.js";
 import {
@@ -14,7 +15,7 @@ import {
   holdModifier as webHoldModifier,
   SessionDescriptionHandler
 } from "../../../../lib/platform/web/index.js";
-import { connectUserFake, makeUserFake, UserFake } from "../../../support/api/user-fake.js";
+import { connectUserFake, makeUserFake, UserFake } from "../../../support/user-fake.js";
 import { fakeMediaStreamFactory, localIceOptions } from "../../../support/platform/web/fake-media.js";
 
 /**
@@ -58,7 +59,7 @@ describe("BroadSoft hold and talk with the web session description handler", () 
 
   /** The directions of all media sections in the last message sent whose first line matches. */
   function lastSent(user: UserFake, firstLine: RegExp): string {
-    const messages: Array<string> = user.transportSendSpy.calls.allArgs().map((args) => args[0]);
+    const messages: Array<string> = user.transportSendSpy.mock.calls.map((args) => args[0]);
     const last = messages.filter((message) => firstLine.test(message) && /^CSeq: \d+ INVITE/im.test(message)).pop();
     return ((last || "").match(/a=(sendrecv|sendonly|recvonly|inactive)(?=\r\n)/g) || []).join(" ").replace(/a=/g, "");
   }
@@ -147,7 +148,7 @@ describe("BroadSoft hold and talk with the web session description handler", () 
           .forEach((transceiver) => (transceiver.direction = direction));
         const holds = direction === "sendonly" || direction === "inactive";
         const result = await reinvite(peer, holds ? holdByOption : resumeByOption);
-        expect(new Set(lastSent(theirs, /^INVITE /).split(" "))).toEqual(new Set([direction]));
+        expect(new Set(lastSent(theirs, /^INVITE /).split(" "))).toStrictEqual(new Set([direction]));
         return `${result} ${lastSent(mine, /^SIP\/2.0 200/)}`;
       }
 
@@ -162,22 +163,18 @@ describe("BroadSoft hold and talk with the web session description handler", () 
       }
 
       function expectCallGoesOn(): void {
-        expect([me.state, peer.state]).toEqual([SessionState.Established, SessionState.Established]);
+        expect([me.state, peer.state]).toStrictEqual([SessionState.Established, SessionState.Established]);
         for (const { transportSendSpy } of [mine, theirs]) {
-          const byes = transportSendSpy.calls.allArgs().filter(([message]) => message.startsWith("BYE "));
-          expect(byes).toEqual([]);
+          const byes = transportSendSpy.mock.calls.filter(([message]) => message.startsWith("BYE "));
+          expect(byes).toStrictEqual([]);
         }
       }
 
       async function expectAudioInBothDirections(): Promise<void> {
         expectCallGoesOn();
         expect(peerConnection(me).getTransceivers()[0].currentDirection).toBe("sendrecv");
-        expect(await isHearing(me))
-          .withContext("I hear the peer")
-          .toBe(true);
-        expect(await isHearing(peer))
-          .withContext("the peer hears me")
-          .toBe(true);
+        expect(await isHearing(me), "I hear the peer").toBe(true);
+        expect(await isHearing(peer), "the peer hears me").toBe(true);
       }
 
       beforeEach(async () => {
@@ -247,7 +244,7 @@ describe("BroadSoft hold and talk with the web session description handler", () 
       });
 
       it("control: can hold and talk repeatedly", async () => {
-        const warn = spyOn(console, "warn").and.callThrough();
+        const warn = vi.spyOn(console, "warn");
         expect(await hold()).toBe("accepted sendonly");
         expect(await hold()).toBe("accepted sendonly");
         expect(await talk()).toBe("accepted sendrecv");
@@ -255,7 +252,7 @@ describe("BroadSoft hold and talk with the web session description handler", () 
         expect(await hold()).toBe("accepted sendonly");
         expect(await talk()).toBe("accepted sendrecv");
         await expectAudioInBothDirections();
-        expect(warn.calls.allArgs().filter(([message]) => /sending/.test(message))).toEqual([]);
+        expect(warn.mock.calls.filter(([message]) => /sending/.test(message))).toStrictEqual([]);
       });
 
       it("can be mixed with the hold option", async () => {
