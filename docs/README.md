@@ -4,17 +4,13 @@ Welcome!
 
 TLDR: First run the [demo](../demo/README.md). Or look at [this](./simple-user.md) class.
 
-Looking for documentation on an old version? 0.15 and below are documented [here](https://sipjs.com/api).
-
-Looking for help on how to migrate from an old version? See the [migration guides](./MIGRATION.md).
-
 TypeScript? Yes. [Compatibility](./compatibility.md) with JavaScript.
 
 Source code? [Building](./BUILDING.md) from source code.
 
-Node module? `npm install sip.js`
+Node module? [Install](../README.md#installation) the package of a release.
 
-Bundle? Download UMD [here](https://sipjs.com/download).
+Bundle? `npm run build-bundles` writes UMD to `dist/`, see [Building](./BUILDING.md).
 
 ## What is here?
 

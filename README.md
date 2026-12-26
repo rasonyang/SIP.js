@@ -1,5 +1,3 @@
-![SIP.js Logo](https://sipjs.com/shared/img/logo.png "SIP.js")
-
 [![Build Status](https://github.com/rasonyang/SIP.js/actions/workflows/node.js.yml/badge.svg?branch=main)](https://github.com/rasonyang/SIP.js/actions/workflows/node.js.yml)
 
 # SIP Library for JavaScript
@@ -11,12 +9,10 @@
 - Send DTMF RFC 2833 or SIP INFO
 - Share your screen or desktop
 - Written in TypeScript
-- Runs in all major web browsers
+- Runs in Chrome, Edge and Safari
 - Compatible with standards compliant servers including [Asterisk](https://www.asterisk.org/) and [FreeSWITCH](https://freeswitch.com/)
 
 ## Demo
-
-Want see it in action? The project website, [sipjs.com](https://sipjs.com), has a [live demo](https://sipjs.com).
 
 Looking for code to get started with? This repository includes [demonstrations](./demo/README.md) which run in a web browser.
 
@@ -137,7 +133,5 @@ For more info please see the [Documentation](./docs/README.md).
 
 ## Support
 
-* For migration guides and API reference please see the [Documentation](./docs/README.md).
-* For bug reports and feature requests please open a [GitHub Issue](https://github.com/onsip/sip.js/issues).
-* For questions or usage problems please use the [Google Group](https://groups.google.com/forum/#!forum/sip_js).
-* For more information see the project website at [SIPjs.com](https://sipjs.com).
+* For overviews of the classes and the API please see the [Documentation](./docs/README.md).
+* For bug reports and feature requests please open a [GitHub Issue](https://github.com/rasonyang/SIP.js/issues).
