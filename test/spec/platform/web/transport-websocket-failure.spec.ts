@@ -36,6 +36,7 @@ function stop(): void {
   originalWebSocket = null;
 }
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoggerFactory } from "../../../../lib/core/index.js";
 import { Transport } from "../../../../lib/platform/web/index.js";
 
@@ -49,7 +50,7 @@ describe("Web Transport WebSocket Construction Failure", () => {
 
   beforeEach(async () => {
     start();
-    jasmine.clock().install();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     connectError = undefined;
     transport = new Transport(logger, {
       connectionTimeout,
@@ -62,11 +63,11 @@ describe("Web Transport WebSocket Construction Failure", () => {
 
   afterEach(() => {
     transport.dispose();
-    jasmine.clock().uninstall();
+    vi.useRealTimers();
     stop();
   });
 
   it("connect error MUST be thrown", () => {
-    expect(connectError).toEqual(jasmine.any(Error));
+    expect(connectError).toStrictEqual(expect.any(Error));
   });
 });

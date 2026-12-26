@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { applyHoldAction, applyTalkAction, holdModifier, resumeModifier } from "../../../../lib/api/broadsoft/index.js";
 import { Invitation, Inviter, Session, SessionInviteOptions, SessionState } from "../../../../lib/api/index.js";
 import { TalkAction } from "../../../../lib/extensions/broadsoft/types.js";
@@ -8,7 +9,7 @@ import {
   SessionManager
 } from "../../../../lib/platform/web/index.js";
 import { TransportFake } from "../../../support/api/transport-fake.js";
-import { connectUserFake, makeUserFake, UserFake } from "../../../support/api/user-fake.js";
+import { connectUserFake, makeUserFake, UserFake } from "../../../support/user-fake.js";
 import { fakeMedia, fakeMediaStreamFactory, localIceOptions } from "../../../support/platform/web/fake-media.js";
 
 /**
@@ -111,8 +112,8 @@ describe("Refused re-INVITE with the web session description handler", () => {
   }
 
   /** The direction in the last message sent whose first line matches. */
-  function lastDirectionSent(user: { transportSendSpy: jasmine.Spy }, firstLine: RegExp): string | undefined {
-    const messages: Array<string> = user.transportSendSpy.calls.allArgs().map((args) => args[0]);
+  function lastDirectionSent(user: { transportSendSpy: Mock }, firstLine: RegExp): string | undefined {
+    const messages: Array<string> = user.transportSendSpy.mock.calls.map((args) => args[0]);
     const last = messages.filter((message) => firstLine.test(message) && /^CSeq: \d+ INVITE/im.test(message)).pop();
     return /a=(sendrecv|sendonly|recvonly|inactive)/.exec(last || "")?.[1];
   }
@@ -369,14 +370,14 @@ describe("Refused re-INVITE with the web session description handler", () => {
         it(`goes on when an own re-INVITE ${own} at change ${change} of refusing an offer of the peer`, async () => {
           const video = { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } };
           const stream = await fakeMedia.get({ audio: true, video: true });
-          let now = (): void => fail("Not waiting.");
+          let now = (): void => expect.fail("Not waiting.");
           const moment = new Promise<void>((resolve) => (now = resolve));
-          const getMedia = spyOn(fakeMedia, "get").and.callFake(() => moment.then(() => stream));
+          const getMedia = vi.spyOn(fakeMedia, "get").mockImplementation(() => moment.then(() => stream));
           let changes = 0;
           let outcome: Promise<string> | undefined = own === "is sent" ? undefined : reinvite(me, video);
           peerConnection(me).addEventListener("signalingstatechange", () => {
             if (++changes === change) {
-              expect(getMedia.calls.count()).toBe(own === "is sent" ? 0 : 1);
+              expect(getMedia.mock.calls.length).toBe(own === "is sent" ? 0 : 1);
               outcome = outcome || reinvite(me);
               now();
             }
@@ -395,9 +396,11 @@ describe("Refused re-INVITE with the web session description handler", () => {
 
       it("rolls back an offer of the peer which cannot be answered while an own re-INVITE waits for the camera", async () => {
         const getMedia = fakeMedia.get;
-        let allowCamera = (): void => fail("The camera was not asked for.");
+        let allowCamera = (): void => expect.fail("The camera was not asked for.");
         const allowed = new Promise<void>((resolve) => (allowCamera = resolve));
-        const camera = spyOn(fakeMedia, "get").and.callFake((constraints) => allowed.then(() => getMedia(constraints)));
+        const camera = vi
+          .spyOn(fakeMedia, "get")
+          .mockImplementation((constraints) => allowed.then(() => getMedia(constraints)));
         const own = reinvite(me, { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } });
         failNextAnswer(me);
         expect(await reinvite(peer)).toBe("refused 488");
@@ -416,14 +419,14 @@ describe("Refused re-INVITE with the web session description handler", () => {
       });
 
       it("calls onReject and logs no error if the call was ended before the refusal", async () => {
-        const error = spyOn(me["logger"], "error").and.callThrough();
+        const error = vi.spyOn(me["logger"], "error");
         refuseNext(mine.transport, 488);
         const outcome = new Promise<string>((resolve) => {
           void me.invite({ ...hold, requestDelegate: { onReject: () => resolve("refused") } }).then(() => me.bye());
         });
         expect(await inTime(outcome)).toBe("refused");
         expect(me.state).toBe(SessionState.Terminated);
-        expect(error.calls.allArgs()).toEqual([]);
+        expect(error.mock.calls).toStrictEqual([]);
       });
 
       it("reports that a re-INVITE could not be sent if the peer hangs up during the repair", async () => {
@@ -432,7 +435,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
         await sleep(400);
         const sdh = me.sessionDescriptionHandler as SessionDescriptionHandler;
         const rollbackDescription = sdh.rollbackDescription.bind(sdh);
-        spyOn(sdh, "rollbackDescription").and.callFake(() => {
+        vi.spyOn(sdh, "rollbackDescription").mockImplementation(() => {
           void peer.bye();
           return rollbackDescription();
         });
@@ -510,7 +513,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
     pc.addEventListener("signalingstatechange", () => states.push(pc.signalingState));
     refuseNext(bob.transport, 491);
     expect(await reinvite(invitation, hold)).toBe("refused 491");
-    expect(states).toEqual(["have-local-offer", "stable"]); // the offer was replaced, and not rolled back
+    expect(states).toStrictEqual(["have-local-offer", "stable"]); // the offer was replaced, and not rolled back
     expect(await isHearing(invitation)).toBe(true);
     expect(await isHearing(inviter)).toBe(true);
   });
@@ -553,7 +556,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
     });
     await manager.connect();
     const carol = manager.userAgent.transport as TransportFake;
-    const transportSendSpy = spyOn(carol, "send").and.callThrough();
+    const transportSendSpy = vi.spyOn(carol, "send");
     connectUserFake({ ...alice, transport: carol }, bob);
     const invited = new Promise<Invitation>((resolve) => (bob.userAgent.delegate = { onInvite: resolve }));
     const session = await manager.call("sip:bob@example.com");
@@ -605,17 +608,17 @@ describe("Refused re-INVITE with the web session description handler", () => {
     await theirs.setDescription((await mine.getDescription(options)).body, options);
     const directions = (): Array<string> | undefined =>
       mine.peerConnection?.getTransceivers().map((transceiver) => transceiver.direction);
-    expect(directions()).toEqual(["sendrecv", "sendrecv"]);
+    expect(directions()).toStrictEqual(["sendrecv", "sendrecv"]);
 
     // The peer holds the audio and takes the video out.
     const offer = (await theirs.getDescription({ ...options, hold: true })).body.replace(/m=video \d+/, "m=video 0");
     await mine.setDescription(offer, options);
     const failure = (): Promise<never> => Promise.reject(new Error("No answer."));
-    await expectAsync(mine.getDescription(options, [failure])).toBeRejectedWithError("No answer.");
-    expect(directions()).toEqual(["recvonly", "stopped"]);
+    await expect(mine.getDescription(options, [failure])).rejects.toThrow(/^No answer\.$/);
+    expect(directions()).toStrictEqual(["recvonly", "stopped"]);
     await mine.rollbackDescription();
     expect(mine.peerConnection?.signalingState).toBe("stable");
-    expect(directions()).toEqual(["sendrecv"]); // what is stopped cannot be brought back
+    expect(directions()).toStrictEqual(["sendrecv"]); // what is stopped cannot be brought back
     mine.close();
     theirs.close();
   });

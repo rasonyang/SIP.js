@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-use-before-define */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Server, WebSocket } from "mock-socket";
 
 import { StateTransitionError, TransportState } from "../../../../lib/api/index.js";
 import { LoggerFactory } from "../../../../lib/core/index.js";
 import { Transport } from "../../../../lib/platform/web/index.js";
-import { EmitterSpy, makeEmitterSpy } from "../../../support/api/emitter-spy.js";
-import { soon } from "../../../support/api/utils.js";
+import { EmitterSpy, makeEmitterSpy } from "../../../support/emitter-spy.js";
+import { soon } from "../../../support/core/utils.js";
 
 /**
  * Transport Unit Tests
@@ -27,9 +28,9 @@ describe("Web Transport", () => {
   const log = new LoggerFactory();
   const logger = log.getLogger("sip.Transport");
   const sendMessage = "just some bits";
-  const onConnectMock = jasmine.createSpy("onConnect");
-  const onDisconnectMock = jasmine.createSpy("onDisconnect");
-  const onMessageMock = jasmine.createSpy("onMessage");
+  const onConnectMock = vi.fn();
+  const onDisconnectMock = vi.fn();
+  const onMessageMock = vi.fn();
   let mockServer: Server;
   let mockServerWebSocket: WebSocket | undefined;
   let mockServerReceivedMessage: string | undefined;
@@ -40,7 +41,7 @@ describe("Web Transport", () => {
   let sendPromise: Promise<void> | undefined;
 
   beforeEach(() => {
-    jasmine.clock().install();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     initServer();
     transport = new Transport(logger, {
       connectionTimeout,
@@ -55,7 +56,7 @@ describe("Web Transport", () => {
   afterEach(() => {
     transport.dispose();
     mockServer.stop();
-    jasmine.clock().uninstall();
+    vi.useRealTimers();
   });
 
   describe("Construct Transport", () => {
@@ -107,10 +108,10 @@ describe("Web Transport", () => {
   }
 
   function resetSpies(): void {
-    onConnectMock.calls.reset();
-    onDisconnectMock.calls.reset();
-    onMessageMock.calls.reset();
-    transportStateSpy.calls.reset();
+    onConnectMock.mockClear();
+    onDisconnectMock.mockClear();
+    onMessageMock.mockClear();
+    transportStateSpy.mockClear();
   }
 
   function constructTransport(): void {
@@ -271,15 +272,17 @@ describe("Web Transport", () => {
       }
 
       beforeEach(() => {
-        onConnectMock.and.callFake(() => transport.connect().catch((error: Error) => assertLoopDetected(error)));
-        onDisconnectMock.and.callFake(() => transport.connect().catch((error: Error) => assertLoopDetected(error)));
-        onMessageMock.and.callFake(() => transport.connect().catch((error: Error) => assertLoopDetected(error)));
+        onConnectMock.mockImplementation(() => transport.connect().catch((error: Error) => assertLoopDetected(error)));
+        onDisconnectMock.mockImplementation(() =>
+          transport.connect().catch((error: Error) => assertLoopDetected(error))
+        );
+        onMessageMock.mockImplementation(() => transport.connect().catch((error: Error) => assertLoopDetected(error)));
       });
 
       afterEach(() => {
-        onConnectMock.and.stub();
-        onDisconnectMock.and.stub();
-        onMessageMock.and.stub();
+        onConnectMock.mockImplementation(() => undefined);
+        onDisconnectMock.mockImplementation(() => undefined);
+        onMessageMock.mockImplementation(() => undefined);
       });
 
       // Running the entire suite of tests is not necessary
@@ -304,15 +307,21 @@ describe("Web Transport", () => {
       }
 
       beforeEach(() => {
-        onConnectMock.and.callFake(() => transport.disconnect().catch((error: Error) => assertLoopDetected(error)));
-        onDisconnectMock.and.callFake(() => transport.disconnect().catch((error: Error) => assertLoopDetected(error)));
-        onMessageMock.and.callFake(() => transport.disconnect().catch((error: Error) => assertLoopDetected(error)));
+        onConnectMock.mockImplementation(() =>
+          transport.disconnect().catch((error: Error) => assertLoopDetected(error))
+        );
+        onDisconnectMock.mockImplementation(() =>
+          transport.disconnect().catch((error: Error) => assertLoopDetected(error))
+        );
+        onMessageMock.mockImplementation(() =>
+          transport.disconnect().catch((error: Error) => assertLoopDetected(error))
+        );
       });
 
       afterEach(() => {
-        onConnectMock.and.stub();
-        onDisconnectMock.and.stub();
-        onMessageMock.and.stub();
+        onConnectMock.mockImplementation(() => undefined);
+        onDisconnectMock.mockImplementation(() => undefined);
+        onMessageMock.mockImplementation(() => undefined);
       });
 
       // Running the entire suite of tests is not necessary
@@ -376,7 +385,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Connecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -392,7 +401,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Connecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -428,7 +437,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -444,14 +453,14 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
         });
         it("callback 'onDisconnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
           expect(onDisconnectMock).toHaveBeenCalledTimes(1);
         });
         it("'onDisconnect' MUST NOT have Error", () => {
-          expect(onDisconnectMock.calls.argsFor(0).length).toEqual(0);
+          expect(onDisconnectMock.mock.calls[0].length).toStrictEqual(0);
         });
         it("isConnected MUST be false", () => {
           expect(transport.isConnected()).toBe(false);
@@ -463,8 +472,8 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Connecting', 'Disconnecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Disconnecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -480,8 +489,8 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Connecting', 'Disconnecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Disconnecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -514,8 +523,8 @@ describe("Web Transport", () => {
     switch (state) {
       case TransportState.Connecting:
         it("connect error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
-          expect(disconnectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(expect.any(Error));
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
@@ -530,8 +539,8 @@ describe("Web Transport", () => {
         break;
       case TransportState.Connected:
         it("error MUST NOT be thrown", () => {
-          expect(connectError).toEqual(undefined);
-          expect(disconnectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(undefined);
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
@@ -541,7 +550,7 @@ describe("Web Transport", () => {
           expect(onDisconnectMock).toHaveBeenCalledTimes(1);
         });
         it("'onDisconnect' MUST NOT have Error", () => {
-          expect(onDisconnectMock.calls.argsFor(0).length).toEqual(0);
+          expect(onDisconnectMock.mock.calls[0].length).toStrictEqual(0);
         });
         it("isConnected MUST be false", () => {
           expect(transport.isConnected()).toBe(false);
@@ -549,8 +558,8 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnecting:
         it("connect error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
-          expect(disconnectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(expect.any(Error));
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
@@ -565,8 +574,8 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnected:
         it("connect error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
-          expect(disconnectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(expect.any(Error));
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
@@ -601,14 +610,14 @@ describe("Web Transport", () => {
     switch (state) {
       case TransportState.Connecting:
         it("connect error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -620,7 +629,7 @@ describe("Web Transport", () => {
         break;
       case TransportState.Connected:
         it("error MUST NOT be thrown", () => {
-          expect(connectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
@@ -638,15 +647,15 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnecting:
         it("error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Connecting', 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -658,15 +667,15 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnected:
         it("error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Connecting', 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -704,17 +713,17 @@ describe("Web Transport", () => {
     switch (state) {
       case TransportState.Connecting:
         it("assert open blocked (hack for test working)", () => {
-          expect(openBlocked).toEqual(true);
+          expect(openBlocked).toStrictEqual(true);
         });
         it("connect error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -726,10 +735,10 @@ describe("Web Transport", () => {
         break;
       case TransportState.Connected:
         it("assert open not blocked (hack for test working)", () => {
-          expect(openBlocked).toEqual(false);
+          expect(openBlocked).toStrictEqual(false);
         });
         it("error MUST NOT be thrown", () => {
-          expect(connectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
@@ -747,18 +756,18 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnecting:
         it("assert open blocked (hack for test working)", () => {
-          expect(openBlocked).toEqual(true);
+          expect(openBlocked).toStrictEqual(true);
         });
         it("error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Connecting', 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -770,18 +779,18 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnected:
         it("assert open blocked (hack for test working)", () => {
-          expect(openBlocked).toEqual(true);
+          expect(openBlocked).toStrictEqual(true);
         });
         it("error MUST be thrown", () => {
-          expect(connectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Connecting', 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -810,14 +819,14 @@ describe("Web Transport", () => {
     switch (state) {
       case TransportState.Connecting:
         it("error MUST NOT be thrown", () => {
-          expect(connectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
         });
         it("state MUST transition to 'Connected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connected]);
         });
         it("callback 'onConnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(1);
@@ -829,7 +838,7 @@ describe("Web Transport", () => {
         break;
       case TransportState.Connected:
         it("error MUST NOT be thrown", () => {
-          expect(connectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
@@ -847,15 +856,15 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnecting:
         it("error MUST NOT be thrown", () => {
-          expect(connectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
         });
         it("state MUST transition to 'Connecting', 'Connected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Connected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Connected]);
         });
         it("callback 'onConnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(1);
@@ -867,15 +876,15 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnected:
         it("error MUST NOT be thrown", () => {
-          expect(connectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
         });
         it("state MUST transition to 'Connecting', 'Connected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Connected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Connected]);
         });
         it("callback 'onConnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(1);
@@ -933,7 +942,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -949,14 +958,14 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
         });
         it("callback 'onDisconnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
           expect(onDisconnectMock).toHaveBeenCalledTimes(1);
         });
         it("'onDisconnect' MUST NOT have Error", () => {
-          expect(onDisconnectMock.calls.argsFor(0).length).toEqual(0);
+          expect(onDisconnectMock.mock.calls[0].length).toStrictEqual(0);
         });
         it("isConnected MUST be false", () => {
           expect(transport.isConnected()).toBe(false);
@@ -1018,8 +1027,8 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnecting', 'Connecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Connecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -1035,15 +1044,15 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnecting', 'Connecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Connecting]);
         });
         it("callback 'onDisconnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
           expect(onDisconnectMock).toHaveBeenCalledTimes(1);
         });
         it("'onDisconnect' MUST NOT have Error", () => {
-          expect(onDisconnectMock.calls.argsFor(0).length).toEqual(0);
+          expect(onDisconnectMock.mock.calls[0].length).toStrictEqual(0);
         });
         it("isConnected MUST be false", () => {
           expect(transport.isConnected()).toBe(false);
@@ -1055,7 +1064,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Connecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -1071,7 +1080,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Connecting'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -1104,17 +1113,17 @@ describe("Web Transport", () => {
     switch (state) {
       case TransportState.Connecting:
         it("disconnect error MUST be thrown", () => {
-          expect(connectError).toEqual(undefined);
-          expect(disconnectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(undefined);
+          expect(disconnectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
         });
         it("state MUST transition to 'Disconnecting', 'Connecting', 'Connected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(3);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(2)).toEqual([TransportState.Connected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[2]).toStrictEqual([TransportState.Connected]);
         });
         it("callback 'onConnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(1);
@@ -1126,24 +1135,24 @@ describe("Web Transport", () => {
         break;
       case TransportState.Connected:
         it("disconnect error MUST be thrown", () => {
-          expect(connectError).toEqual(undefined);
-          expect(disconnectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(undefined);
+          expect(disconnectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
         });
         it("state MUST transition to 'Disconnecting', 'Connecting', 'Connected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(3);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(2)).toEqual([TransportState.Connected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[2]).toStrictEqual([TransportState.Connected]);
         });
         it("callback 'onDisconnect' 'onConnected' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(1);
           expect(onDisconnectMock).toHaveBeenCalledTimes(1);
         });
         it("'onDisconnect' MUST NOT have Error", () => {
-          expect(onDisconnectMock.calls.argsFor(0).length).toEqual(0);
+          expect(onDisconnectMock.mock.calls[0].length).toStrictEqual(0);
         });
         it("isConnected MUST be true", () => {
           expect(transport.isConnected()).toBe(true);
@@ -1151,16 +1160,16 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnecting:
         it("disconnect error MUST be thrown", () => {
-          expect(connectError).toEqual(undefined);
-          expect(disconnectError).toEqual(jasmine.any(Error));
+          expect(connectError).toStrictEqual(undefined);
+          expect(disconnectError).toStrictEqual(expect.any(Error));
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
         });
         it("state MUST transition to 'Connecting', 'Connected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Connected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Connected]);
         });
         it("callback 'onConnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(1);
@@ -1172,16 +1181,16 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnected:
         it("error MUST NOT be thrown", () => {
-          expect(connectError).toEqual(undefined);
-          expect(disconnectError).toEqual(undefined);
+          expect(connectError).toStrictEqual(undefined);
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Connected'", () => {
           expect(transport.state).toBe(TransportState.Connected);
         });
         it("state MUST transition to 'Connecting', 'Connected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Connecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Connected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Connecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Connected]);
         });
         it("callback 'onConnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(1);
@@ -1210,15 +1219,15 @@ describe("Web Transport", () => {
     switch (state) {
       case TransportState.Connecting:
         it("error MUST NOT be thrown", () => {
-          expect(disconnectError).toEqual(undefined);
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Disconnecting', 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -1230,22 +1239,22 @@ describe("Web Transport", () => {
         break;
       case TransportState.Connected:
         it("error MUST NOT be thrown", () => {
-          expect(disconnectError).toEqual(undefined);
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Disconnecting', 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(2);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnecting]);
-          expect(transportStateSpy.calls.argsFor(1)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnecting]);
+          expect(transportStateSpy.mock.calls[1]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callback 'onDisconnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
           expect(onDisconnectMock).toHaveBeenCalledTimes(1);
         });
         it("'onDisconnect' MUST NOT have Error", () => {
-          expect(onDisconnectMock.calls.argsFor(0).length).toEqual(0);
+          expect(onDisconnectMock.mock.calls[0].length).toStrictEqual(0);
         });
         it("isConnected MUST be false", () => {
           expect(transport.isConnected()).toBe(false);
@@ -1253,14 +1262,14 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnecting:
         it("error MUST NOT be thrown", () => {
-          expect(disconnectError).toEqual(undefined);
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
         });
         it("state MUST transition to 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -1272,7 +1281,7 @@ describe("Web Transport", () => {
         break;
       case TransportState.Disconnected:
         it("error MUST NOT be thrown", () => {
-          expect(disconnectError).toEqual(undefined);
+          expect(disconnectError).toStrictEqual(undefined);
         });
         it("state MUST be 'Disconnected'", () => {
           expect(transport.state).toBe(TransportState.Disconnected);
@@ -1360,15 +1369,15 @@ describe("Web Transport", () => {
 
     if (state === TransportState.Connected) {
       it("Error MUST NOT be thrown", () => {
-        expect(sendError).toEqual(undefined);
+        expect(sendError).toStrictEqual(undefined);
       });
 
       it("Message sent should match message received", () => {
-        expect(mockServerReceivedMessage).toEqual(sendMessage);
+        expect(mockServerReceivedMessage).toStrictEqual(sendMessage);
       });
     } else {
       it("Error MUST be thrown", () => {
-        expect(sendError).toEqual(jasmine.any(Error));
+        expect(sendError).toStrictEqual(expect.any(Error));
       });
     }
   }
@@ -1385,7 +1394,7 @@ describe("Web Transport", () => {
     if (state === TransportState.Connected) {
       it("Message sent should match message received", () => {
         expect(onMessageMock).toHaveBeenCalledTimes(1);
-        expect(onMessageMock.calls.argsFor(0)).toEqual([sendMessage]);
+        expect(onMessageMock.mock.calls[0]).toStrictEqual([sendMessage]);
       });
     } else {
       it("Message callback MUST NOT have been called", () => {
@@ -1421,7 +1430,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -1438,7 +1447,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callback 'onDisconnect' MUST have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);
@@ -1446,7 +1455,7 @@ describe("Web Transport", () => {
           expect(onMessageMock).toHaveBeenCalledTimes(0);
         });
         it("'onDisconnect' MUST have Error", () => {
-          expect(onDisconnectMock.calls.argsFor(0)).toEqual([jasmine.any(Error)]);
+          expect(onDisconnectMock.mock.calls[0]).toStrictEqual([expect.any(Error)]);
         });
         it("isConnected MUST be false", () => {
           expect(transport.isConnected()).toBe(false);
@@ -1458,7 +1467,7 @@ describe("Web Transport", () => {
         });
         it("state MUST transition to 'Disconnected'", () => {
           expect(transportStateSpy).toHaveBeenCalledTimes(1);
-          expect(transportStateSpy.calls.argsFor(0)).toEqual([TransportState.Disconnected]);
+          expect(transportStateSpy.mock.calls[0]).toStrictEqual([TransportState.Disconnected]);
         });
         it("callbacks MUST NOT have been called", () => {
           expect(onConnectMock).toHaveBeenCalledTimes(0);

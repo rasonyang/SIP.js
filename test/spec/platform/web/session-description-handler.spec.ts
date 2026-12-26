@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { Logger } from "../../../../lib/core/index.js";
 import {
   defaultSessionDescriptionHandlerFactory,
@@ -9,51 +10,56 @@ import { BodyAndContentType, Session, UserAgent } from "../../../../lib/index.js
 import { TransportFake } from "../../../support/api/transport-fake.js";
 import { fakeMediaStreamFactory, localIceOptions } from "../../../support/platform/web/fake-media.js";
 
+interface FieldMatcher {
+  asymmetricMatch: (body: string) => boolean;
+  toString: () => string;
+}
+
 const splitFields = (body: string): Array<string> => body.split(/\r?\n/);
 
-const atLeastOneField = (startsWith: string): jasmine.AsymmetricMatcher<string> => {
+const atLeastOneField = (startsWith: string): FieldMatcher => {
   return {
     asymmetricMatch: function (body: string): boolean {
       const fields = splitFields(body);
       return fields.filter((field) => field.startsWith(startsWith)).length >= 1;
     },
-    jasmineToString: function (): string {
+    toString: function (): string {
       return "<atLeastOneField: " + startsWith + ">";
     }
   };
 };
 
-const exactlyTwoField = (startsWith: string): jasmine.AsymmetricMatcher<string> => {
+const exactlyTwoField = (startsWith: string): FieldMatcher => {
   return {
     asymmetricMatch: function (body: string): boolean {
       const fields = splitFields(body);
       return fields.filter((field) => field.startsWith(startsWith)).length === 2;
     },
-    jasmineToString: function (): string {
+    toString: function (): string {
       return "<exactlyOneField: " + startsWith + ">";
     }
   };
 };
 
-const exactlyOneField = (startsWith: string): jasmine.AsymmetricMatcher<string> => {
+const exactlyOneField = (startsWith: string): FieldMatcher => {
   return {
     asymmetricMatch: function (body: string): boolean {
       const fields = splitFields(body);
       return fields.filter((field) => field.startsWith(startsWith)).length === 1;
     },
-    jasmineToString: function (): string {
+    toString: function (): string {
       return "<exactlyOneField: " + startsWith + ">";
     }
   };
 };
 
-const exactlyZeroField = (startsWith: string): jasmine.AsymmetricMatcher<string> => {
+const exactlyZeroField = (startsWith: string): FieldMatcher => {
   return {
     asymmetricMatch: function (body: string): boolean {
       const fields = splitFields(body);
       return fields.filter((field) => field.startsWith(startsWith)).length === 0;
     },
-    jasmineToString: function (): string {
+    toString: function (): string {
       return "<exactlyZeroField: " + startsWith + ">";
     }
   };
@@ -114,26 +120,18 @@ class SessionDescriptionHandlerTimeoutTest extends SessionDescriptionHandler {
 }
 
 describe("Web SessionDescriptionHandler", () => {
-  beforeEach(() => {
-    // jasmine.clock().install();
-  });
-
-  afterEach(() => {
-    // jasmine.clock().uninstall();
-  });
-
   describe("defaults", () => {
     // Only reads the configuration: without an offer nothing asks the server.
     it("the peer connection has the STUN server", () => {
       const sdh = defaultSessionDescriptionHandlerFactory()(session) as SessionDescriptionHandler;
       const urls = sdh.peerConnection?.getConfiguration().iceServers?.map((server) => server.urls);
-      expect(urls).toEqual([["stun:stun.l.google.com:19302"]]);
+      expect(urls).toStrictEqual([["stun:stun.l.google.com:19302"]]);
       sdh.close();
     });
 
     // The only test with the microphone of the browser. All others use the fake media, which need no device.
     it("a call of the SessionManager sends the audio of the microphone", async () => {
-      const getUserMedia = spyOn(navigator.mediaDevices, "getUserMedia").and.callThrough();
+      const getUserMedia = vi.spyOn(navigator.mediaDevices, "getUserMedia");
       const manager = new SessionManager("wss://example.com", {
         aor: "sip:alice@example.com",
         userAgentOptions: {
@@ -143,13 +141,13 @@ describe("Web SessionDescriptionHandler", () => {
       });
       await manager.connect();
       const call = await manager.call("sip:bob@example.com");
-      expect(getUserMedia.calls.allArgs()).toEqual([[{ audio: true, video: false }]]);
-      const microphone = await getUserMedia.calls.first().returnValue;
+      expect(getUserMedia.mock.calls).toStrictEqual([[{ audio: true, video: false }]]);
+      const microphone: MediaStream = await getUserMedia.mock.results[0].value;
       const { peerConnection } = call.sessionDescriptionHandler as SessionDescriptionHandler;
-      expect(peerConnection?.getSenders().map((sender) => sender.track?.id)).toEqual(
+      expect(peerConnection?.getSenders().map((sender) => sender.track?.id)).toStrictEqual(
         microphone.getTracks().map((track) => track.id)
       );
-      expect(microphone.getTracks().map((track) => track.readyState)).toEqual(["live"]);
+      expect(microphone.getTracks().map((track) => track.readyState)).toStrictEqual(["live"]);
       await manager.disconnect();
     });
   });
@@ -161,13 +159,13 @@ describe("Web SessionDescriptionHandler", () => {
     async function getDescription(options?: SessionDescriptionHandlerOptions): Promise<void> {
       const waiting = new Promise<void>((resolve) => (sdh.onWaitForIceGatheringComplete = resolve));
       let description: Promise<unknown>;
-      jasmine.clock().install();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
       try {
         description = sdh.getDescription(options);
         await Promise.race([waiting, description]);
-        jasmine.clock().tick(4500);
+        vi.advanceTimersByTime(4500);
       } finally {
-        jasmine.clock().uninstall();
+        vi.useRealTimers();
       }
       // If it timed out, getLocalSessionDescription() is called before the next task.
       await new Promise((resolve) => setTimeout(resolve));
@@ -309,43 +307,43 @@ describe("Web SessionDescriptionHandler", () => {
 
   describe("Interop Tests", () => {
     let sdh1: SessionDescriptionHandler;
-    let sdh1LocalOnAddTrackSpy: jasmine.Spy;
-    let sdh1LocalOnRemoveTrackSpy: jasmine.Spy;
-    let sdh1RemoteOnAddTrackSpy: jasmine.Spy;
-    let sdh1RemoteOnRemoveTrackSpy: jasmine.Spy;
+    let sdh1LocalOnAddTrackSpy: Mock;
+    let sdh1LocalOnRemoveTrackSpy: Mock;
+    let sdh1RemoteOnAddTrackSpy: Mock;
+    let sdh1RemoteOnRemoveTrackSpy: Mock;
     let sdh2: SessionDescriptionHandler;
-    let sdh2LocalOnAddTrackSpy: jasmine.Spy;
-    let sdh2LocalOnRemoveTrackSpy: jasmine.Spy;
-    let sdh2RemoteOnAddTrackSpy: jasmine.Spy;
-    let sdh2RemoteOnRemoveTrackSpy: jasmine.Spy;
+    let sdh2LocalOnAddTrackSpy: Mock;
+    let sdh2LocalOnRemoveTrackSpy: Mock;
+    let sdh2RemoteOnAddTrackSpy: Mock;
+    let sdh2RemoteOnRemoveTrackSpy: Mock;
 
     const resetSpies = (): void => {
-      sdh1LocalOnAddTrackSpy.calls.reset();
-      sdh1LocalOnRemoveTrackSpy.calls.reset();
-      sdh1RemoteOnAddTrackSpy.calls.reset();
-      sdh1RemoteOnRemoveTrackSpy.calls.reset();
-      sdh2LocalOnAddTrackSpy.calls.reset();
-      sdh2LocalOnRemoveTrackSpy.calls.reset();
-      sdh2RemoteOnAddTrackSpy.calls.reset();
-      sdh2RemoteOnRemoveTrackSpy.calls.reset();
+      sdh1LocalOnAddTrackSpy.mockClear();
+      sdh1LocalOnRemoveTrackSpy.mockClear();
+      sdh1RemoteOnAddTrackSpy.mockClear();
+      sdh1RemoteOnRemoveTrackSpy.mockClear();
+      sdh2LocalOnAddTrackSpy.mockClear();
+      sdh2LocalOnRemoveTrackSpy.mockClear();
+      sdh2RemoteOnAddTrackSpy.mockClear();
+      sdh2RemoteOnRemoveTrackSpy.mockClear();
     };
 
     beforeEach(() => {
       sdh1 = sessionDescriptionHandlerFactory(session, localIceOptions);
-      sdh1LocalOnAddTrackSpy = jasmine.createSpy("sdh1LocalOnAddTrackSpy");
-      sdh1LocalOnRemoveTrackSpy = jasmine.createSpy("sdh1LocalOnRemoveTrackSpy");
-      sdh1RemoteOnAddTrackSpy = jasmine.createSpy("sdh1RemoteOnAddTrackSpy");
-      sdh1RemoteOnRemoveTrackSpy = jasmine.createSpy("sdh1RemoteOnRemoveTrackSpy");
+      sdh1LocalOnAddTrackSpy = vi.fn();
+      sdh1LocalOnRemoveTrackSpy = vi.fn();
+      sdh1RemoteOnAddTrackSpy = vi.fn();
+      sdh1RemoteOnRemoveTrackSpy = vi.fn();
       sdh1.localMediaStream.onaddtrack = sdh1LocalOnAddTrackSpy;
       sdh1.localMediaStream.onremovetrack = sdh1LocalOnRemoveTrackSpy;
       sdh1.remoteMediaStream.onaddtrack = sdh1RemoteOnAddTrackSpy;
       sdh1.remoteMediaStream.onremovetrack = sdh1RemoteOnRemoveTrackSpy;
 
       sdh2 = sessionDescriptionHandlerFactory(session, localIceOptions);
-      sdh2LocalOnAddTrackSpy = jasmine.createSpy("sdh2LocalOnAddTrackSpy");
-      sdh2LocalOnRemoveTrackSpy = jasmine.createSpy("sdh2LocalOnRemoveTrackSpy");
-      sdh2RemoteOnAddTrackSpy = jasmine.createSpy("sdh2RemoteOnAddTrackSpy");
-      sdh2RemoteOnRemoveTrackSpy = jasmine.createSpy("sdh2RemoteOnRemoveTrackSpy");
+      sdh2LocalOnAddTrackSpy = vi.fn();
+      sdh2LocalOnRemoveTrackSpy = vi.fn();
+      sdh2RemoteOnAddTrackSpy = vi.fn();
+      sdh2RemoteOnRemoveTrackSpy = vi.fn();
       sdh2.localMediaStream.onaddtrack = sdh2LocalOnAddTrackSpy;
       sdh2.localMediaStream.onremovetrack = sdh2LocalOnRemoveTrackSpy;
       sdh2.remoteMediaStream.onaddtrack = sdh2RemoteOnAddTrackSpy;
@@ -417,8 +415,7 @@ describe("Web SessionDescriptionHandler", () => {
 
       it("offer was created", () => {
         if (!offer) {
-          fail("Offer undefined");
-          return;
+          expect.fail("Offer undefined");
         }
         expect(offer.body).not.toBe("");
         expect(offer.contentType).toBe("application/sdp");
@@ -426,27 +423,24 @@ describe("Web SessionDescriptionHandler", () => {
 
       it("offer has one m=audio and zero m=video", () => {
         if (!offer) {
-          fail("Offer undefined");
-          return;
+          expect.fail("Offer undefined");
         }
-        expect(offer.body).toEqual(exactlyOneField("m=audio"));
-        expect(offer.body).toEqual(exactlyZeroField("m=video"));
+        expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+        expect(offer.body).toStrictEqual(exactlyZeroField("m=video"));
       });
 
       it("offer has one a=sendrecv", () => {
         if (!offer) {
-          fail("Offer undefined");
-          return;
+          expect.fail("Offer undefined");
         }
-        expect(offer.body).toEqual(exactlyOneField("a=sendrecv"));
+        expect(offer.body).toStrictEqual(exactlyOneField("a=sendrecv"));
       });
 
       it("offer has at least one a=candidate", () => {
         if (!offer) {
-          fail("Offer undefined");
-          return;
+          expect.fail("Offer undefined");
         }
-        expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+        expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
       });
 
       it("hasDescription should be true", () => {
@@ -463,8 +457,7 @@ describe("Web SessionDescriptionHandler", () => {
       it("transceiver direction should be sendrecv", () => {
         const transceivers = sdh1.peerConnection?.getTransceivers();
         if (!transceivers) {
-          fail("Transceivers undefined");
-          return;
+          expect.fail("Transceivers undefined");
         }
         expect(transceivers.length).toBe(1);
         expect(transceivers[0].direction).toBe("sendrecv");
@@ -540,8 +533,7 @@ describe("Web SessionDescriptionHandler", () => {
 
           it("answer was created", () => {
             if (!answer) {
-              fail("Answer undefined");
-              return;
+              expect.fail("Answer undefined");
             }
             expect(answer.body).not.toBe("");
             expect(answer.contentType).toBe("application/sdp");
@@ -549,27 +541,24 @@ describe("Web SessionDescriptionHandler", () => {
 
           it("answer has one m=audio and zero m=video", () => {
             if (!answer) {
-              fail("Answer undefined");
-              return;
+              expect.fail("Answer undefined");
             }
-            expect(answer.body).toEqual(exactlyOneField("m=audio"));
-            expect(answer.body).toEqual(exactlyZeroField("m=video"));
+            expect(answer.body).toStrictEqual(exactlyOneField("m=audio"));
+            expect(answer.body).toStrictEqual(exactlyZeroField("m=video"));
           });
 
           it("answer has one a=sendrecv", () => {
             if (!answer) {
-              fail("Answer undefined");
-              return;
+              expect.fail("Answer undefined");
             }
-            expect(answer.body).toEqual(exactlyOneField("a=sendrecv"));
+            expect(answer.body).toStrictEqual(exactlyOneField("a=sendrecv"));
           });
 
           it("answer has at least one a=candidate", () => {
             if (!answer) {
-              fail("Answer undefined");
-              return;
+              expect.fail("Answer undefined");
             }
-            expect(answer.body).toEqual(atLeastOneField("a=candidate"));
+            expect(answer.body).toStrictEqual(atLeastOneField("a=candidate"));
           });
 
           it("hasDescription should be true", () => {
@@ -586,8 +575,7 @@ describe("Web SessionDescriptionHandler", () => {
           it("transceiver direction should be sendrecv", () => {
             const transceivers = sdh2.peerConnection?.getTransceivers();
             if (!transceivers) {
-              fail("Transceivers undefined");
-              return;
+              expect.fail("Transceivers undefined");
             }
             expect(transceivers.length).toBe(1);
             expect(transceivers[0].direction).toBe("sendrecv");
@@ -643,8 +631,7 @@ describe("Web SessionDescriptionHandler", () => {
             it("transceiver direction should be sendrecv", () => {
               const transceivers = sdh1.peerConnection?.getTransceivers();
               if (!transceivers) {
-                fail("Transceivers undefined");
-                return;
+                expect.fail("Transceivers undefined");
               }
               expect(transceivers.length).toBe(1);
               expect(transceivers[0].direction).toBe("sendrecv");
@@ -679,8 +666,7 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer was created", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
                 expect(offer.body).not.toBe("");
                 expect(offer.contentType).toBe("application/sdp");
@@ -688,19 +674,17 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer has one m=audio and zero m=video", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                expect(offer.body).toEqual(exactlyZeroField("m=video"));
+                expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                expect(offer.body).toStrictEqual(exactlyZeroField("m=video"));
               });
 
               it("offer has at least one a=candidate", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
               });
 
               it("local media stream state", () => {
@@ -734,8 +718,7 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer was created", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
                 expect(offer.body).not.toBe("");
                 expect(offer.contentType).toBe("application/sdp");
@@ -743,19 +726,17 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer has one m=audio and zero m=video", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                expect(offer.body).toEqual(exactlyZeroField("m=video"));
+                expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                expect(offer.body).toStrictEqual(exactlyZeroField("m=video"));
               });
 
               it("offer has at least one a=candidate", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
               });
 
               it("local media stream state", () => {
@@ -786,8 +767,7 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer was created", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
                 expect(offer.body).not.toBe("");
                 expect(offer.contentType).toBe("application/sdp");
@@ -795,19 +775,17 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer has one m=audio and zero m=video", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                expect(offer.body).toEqual(exactlyZeroField("m=video"));
+                expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                expect(offer.body).toStrictEqual(exactlyZeroField("m=video"));
               });
 
               it("offer has at least one a=candidate", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
               });
 
               it("local media stream state", () => {
@@ -854,8 +832,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                   it("answer was created", () => {
                     if (!answer) {
-                      fail("Answer undefined");
-                      return;
+                      expect.fail("Answer undefined");
                     }
                     expect(answer.body).not.toBe("");
                     expect(answer.contentType).toBe("application/sdp");
@@ -927,8 +904,7 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer was created", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
                 expect(offer.body).not.toBe("");
                 expect(offer.contentType).toBe("application/sdp");
@@ -936,34 +912,30 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer has one m=audio and zero m=video", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                expect(offer.body).toEqual(exactlyZeroField("m=video"));
+                expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                expect(offer.body).toStrictEqual(exactlyZeroField("m=video"));
               });
 
               it("offer has one a=sendonly", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(exactlyOneField("a=sendonly"));
+                expect(offer.body).toStrictEqual(exactlyOneField("a=sendonly"));
               });
 
               it("offer has at least one a=candidate", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
               });
 
               it("transceiver direction should be sendonly", () => {
                 const transceivers = sdh1.peerConnection?.getTransceivers();
                 if (!transceivers) {
-                  fail("Transceivers undefined");
-                  return;
+                  expect.fail("Transceivers undefined");
                 }
                 expect(transceivers.length).toBe(1);
                 expect(transceivers[0].direction).toBe("sendonly");
@@ -1013,8 +985,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                   it("answer was created", () => {
                     if (!answer) {
-                      fail("Answer undefined");
-                      return;
+                      expect.fail("Answer undefined");
                     }
                     expect(answer.body).not.toBe("");
                     expect(answer.contentType).toBe("application/sdp");
@@ -1022,10 +993,9 @@ describe("Web SessionDescriptionHandler", () => {
 
                   it("answer has one a=recvonly", () => {
                     if (!answer) {
-                      fail("Answer undefined");
-                      return;
+                      expect.fail("Answer undefined");
                     }
-                    expect(answer.body).toEqual(exactlyOneField("a=recvonly"));
+                    expect(answer.body).toStrictEqual(exactlyOneField("a=recvonly"));
                   });
 
                   it("hasDescription should be true", () => {
@@ -1042,8 +1012,7 @@ describe("Web SessionDescriptionHandler", () => {
                   it("transceiver direction should be recvonly", () => {
                     const transceivers = sdh2.peerConnection?.getTransceivers();
                     if (!transceivers) {
-                      fail("Transceivers undefined");
-                      return;
+                      expect.fail("Transceivers undefined");
                     }
                     expect(transceivers.length).toBe(1);
                     expect(transceivers[0].direction).toBe("recvonly");
@@ -1075,8 +1044,7 @@ describe("Web SessionDescriptionHandler", () => {
                     it("transceiver direction should be sendonly", () => {
                       const transceivers = sdh1.peerConnection?.getTransceivers();
                       if (!transceivers) {
-                        fail("Transceivers undefined");
-                        return;
+                        expect.fail("Transceivers undefined");
                       }
                       expect(transceivers.length).toBe(1);
                       expect(transceivers[0].direction).toBe("sendonly");
@@ -1110,8 +1078,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer was created", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
                         expect(offer.body).not.toBe("");
                         expect(offer.contentType).toBe("application/sdp");
@@ -1119,34 +1086,30 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer has one m=audio and zero m=video", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                        expect(offer.body).toEqual(exactlyZeroField("m=video"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                        expect(offer.body).toStrictEqual(exactlyZeroField("m=video"));
                       });
 
                       it("offer has one a=sendrecv", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(exactlyOneField("a=sendrecv"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("a=sendrecv"));
                       });
 
                       it("offer has at least one a=candidate", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                        expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
                       });
 
                       it("transceiver direction should be sendrecv", () => {
                         const transceivers = sdh1.peerConnection?.getTransceivers();
                         if (!transceivers) {
-                          fail("Transceivers undefined");
-                          return;
+                          expect.fail("Transceivers undefined");
                         }
                         expect(transceivers.length).toBe(1);
                         expect(transceivers[0].direction).toBe("sendrecv");
@@ -1196,8 +1159,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                           it("answer was created", () => {
                             if (!answer) {
-                              fail("Answer undefined");
-                              return;
+                              expect.fail("Answer undefined");
                             }
                             expect(answer.body).not.toBe("");
                             expect(answer.contentType).toBe("application/sdp");
@@ -1205,10 +1167,9 @@ describe("Web SessionDescriptionHandler", () => {
 
                           it("answer has one a=sendrecv", () => {
                             if (!answer) {
-                              fail("Answer undefined");
-                              return;
+                              expect.fail("Answer undefined");
                             }
-                            expect(answer.body).toEqual(exactlyOneField("a=sendrecv"));
+                            expect(answer.body).toStrictEqual(exactlyOneField("a=sendrecv"));
                           });
 
                           it("hasDescription should be true", () => {
@@ -1225,8 +1186,7 @@ describe("Web SessionDescriptionHandler", () => {
                           it("transceiver direction should be sendrecv", () => {
                             const transceivers = sdh2.peerConnection?.getTransceivers();
                             if (!transceivers) {
-                              fail("Transceivers undefined");
-                              return;
+                              expect.fail("Transceivers undefined");
                             }
                             expect(transceivers.length).toBe(1);
                             expect(transceivers[0].direction).toBe("sendrecv");
@@ -1258,8 +1218,7 @@ describe("Web SessionDescriptionHandler", () => {
                             it("transceiver direction should be sendrecv", () => {
                               const transceivers = sdh1.peerConnection?.getTransceivers();
                               if (!transceivers) {
-                                fail("Transceivers undefined");
-                                return;
+                                expect.fail("Transceivers undefined");
                               }
                               expect(transceivers.length).toBe(1);
                               expect(transceivers[0].direction).toBe("sendrecv");
@@ -1297,8 +1256,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer was created", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
                         expect(offer.body).not.toBe("");
                         expect(offer.contentType).toBe("application/sdp");
@@ -1306,34 +1264,30 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer has one m=audio and zero m=video", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                        expect(offer.body).toEqual(exactlyZeroField("m=video"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                        expect(offer.body).toStrictEqual(exactlyZeroField("m=video"));
                       });
 
                       it("offer has one a=inactive", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(exactlyOneField("a=inactive"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("a=inactive"));
                       });
 
                       it("offer has at least one a=candidate", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                        expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
                       });
 
                       it("transceiver direction should be inactive", () => {
                         const transceivers = sdh2.peerConnection?.getTransceivers();
                         if (!transceivers) {
-                          fail("Transceivers undefined");
-                          return;
+                          expect.fail("Transceivers undefined");
                         }
                         expect(transceivers.length).toBe(1);
                         expect(transceivers[0].direction).toBe("inactive");
@@ -1383,8 +1337,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                           it("answer was created", () => {
                             if (!answer) {
-                              fail("Answer undefined");
-                              return;
+                              expect.fail("Answer undefined");
                             }
                             expect(answer.body).not.toBe("");
                             expect(answer.contentType).toBe("application/sdp");
@@ -1392,10 +1345,9 @@ describe("Web SessionDescriptionHandler", () => {
 
                           it("answer has one a=inactive", () => {
                             if (!answer) {
-                              fail("Answer undefined");
-                              return;
+                              expect.fail("Answer undefined");
                             }
-                            expect(answer.body).toEqual(exactlyOneField("a=inactive"));
+                            expect(answer.body).toStrictEqual(exactlyOneField("a=inactive"));
                           });
 
                           it("hasDescription should be true", () => {
@@ -1412,8 +1364,7 @@ describe("Web SessionDescriptionHandler", () => {
                           it("transceiver direction should be inactive", () => {
                             const transceivers = sdh1.peerConnection?.getTransceivers();
                             if (!transceivers) {
-                              fail("Transceivers undefined");
-                              return;
+                              expect.fail("Transceivers undefined");
                             }
                             expect(transceivers.length).toBe(1);
                             expect(transceivers[0].direction).toBe("inactive");
@@ -1445,8 +1396,7 @@ describe("Web SessionDescriptionHandler", () => {
                             it("transceiver direction should be inactive", () => {
                               const transceivers = sdh2.peerConnection?.getTransceivers();
                               if (!transceivers) {
-                                fail("Transceivers undefined");
-                                return;
+                                expect.fail("Transceivers undefined");
                               }
                               expect(transceivers.length).toBe(1);
                               expect(transceivers[0].direction).toBe("inactive");
@@ -1480,8 +1430,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                               it("offer was created", () => {
                                 if (!offer) {
-                                  fail("Offer undefined");
-                                  return;
+                                  expect.fail("Offer undefined");
                                 }
                                 expect(offer.body).not.toBe("");
                                 expect(offer.contentType).toBe("application/sdp");
@@ -1489,34 +1438,30 @@ describe("Web SessionDescriptionHandler", () => {
 
                               it("offer has one m=audio and zero m=video", () => {
                                 if (!offer) {
-                                  fail("Offer undefined");
-                                  return;
+                                  expect.fail("Offer undefined");
                                 }
-                                expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                                expect(offer.body).toEqual(exactlyZeroField("m=video"));
+                                expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                                expect(offer.body).toStrictEqual(exactlyZeroField("m=video"));
                               });
 
                               it("offer has one a=recvonly", () => {
                                 if (!offer) {
-                                  fail("Offer undefined");
-                                  return;
+                                  expect.fail("Offer undefined");
                                 }
-                                expect(offer.body).toEqual(exactlyOneField("a=recvonly"));
+                                expect(offer.body).toStrictEqual(exactlyOneField("a=recvonly"));
                               });
 
                               it("offer has at least one a=candidate", () => {
                                 if (!offer) {
-                                  fail("Offer undefined");
-                                  return;
+                                  expect.fail("Offer undefined");
                                 }
-                                expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                                expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
                               });
 
                               it("transceiver direction should be recvonly", () => {
                                 const transceivers = sdh2.peerConnection?.getTransceivers();
                                 if (!transceivers) {
-                                  fail("Transceivers undefined");
-                                  return;
+                                  expect.fail("Transceivers undefined");
                                 }
                                 expect(transceivers.length).toBe(1);
                                 expect(transceivers[0].direction).toBe("recvonly");
@@ -1566,8 +1511,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                                   it("answer was created", () => {
                                     if (!answer) {
-                                      fail("Answer undefined");
-                                      return;
+                                      expect.fail("Answer undefined");
                                     }
                                     expect(answer.body).not.toBe("");
                                     expect(answer.contentType).toBe("application/sdp");
@@ -1575,10 +1519,9 @@ describe("Web SessionDescriptionHandler", () => {
 
                                   it("answer has one a=sendonly", () => {
                                     if (!answer) {
-                                      fail("Answer undefined");
-                                      return;
+                                      expect.fail("Answer undefined");
                                     }
-                                    expect(answer.body).toEqual(exactlyOneField("a=sendonly"));
+                                    expect(answer.body).toStrictEqual(exactlyOneField("a=sendonly"));
                                   });
 
                                   it("hasDescription should be true", () => {
@@ -1595,8 +1538,7 @@ describe("Web SessionDescriptionHandler", () => {
                                   it("transceiver direction should be sendonly", () => {
                                     const transceivers = sdh1.peerConnection?.getTransceivers();
                                     if (!transceivers) {
-                                      fail("Transceivers undefined");
-                                      return;
+                                      expect.fail("Transceivers undefined");
                                     }
                                     expect(transceivers.length).toBe(1);
                                     expect(transceivers[0].direction).toBe("sendonly");
@@ -1628,8 +1570,7 @@ describe("Web SessionDescriptionHandler", () => {
                                     it("transceiver direction should be recvonly", () => {
                                       const transceivers = sdh2.peerConnection?.getTransceivers();
                                       if (!transceivers) {
-                                        fail("Transceivers undefined");
-                                        return;
+                                        expect.fail("Transceivers undefined");
                                       }
                                       expect(transceivers.length).toBe(1);
                                       expect(transceivers[0].direction).toBe("recvonly");
@@ -1674,8 +1615,7 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer was created", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
                 expect(offer.body).not.toBe("");
                 expect(offer.contentType).toBe("application/sdp");
@@ -1683,34 +1623,30 @@ describe("Web SessionDescriptionHandler", () => {
 
               it("offer has one m=audio and one m=video", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                expect(offer.body).toEqual(exactlyOneField("m=video"));
+                expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                expect(offer.body).toStrictEqual(exactlyOneField("m=video"));
               });
 
               it("offer has two a=sendrecv", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(exactlyTwoField("a=sendrecv"));
+                expect(offer.body).toStrictEqual(exactlyTwoField("a=sendrecv"));
               });
 
               it("offer has at least one a=candidate", () => {
                 if (!offer) {
-                  fail("Offer undefined");
-                  return;
+                  expect.fail("Offer undefined");
                 }
-                expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
               });
 
               it("transceiver direction should be sendrecv", () => {
                 const transceivers = sdh1.peerConnection?.getTransceivers();
                 if (!transceivers) {
-                  fail("Transceivers undefined");
-                  return;
+                  expect.fail("Transceivers undefined");
                 }
                 expect(transceivers.length).toBe(2);
                 expect(transceivers[0].direction).toBe("sendrecv");
@@ -1767,8 +1703,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                   it("answer was created", () => {
                     if (!answer) {
-                      fail("Answer undefined");
-                      return;
+                      expect.fail("Answer undefined");
                     }
                     expect(answer.body).not.toBe("");
                     expect(answer.contentType).toBe("application/sdp");
@@ -1776,27 +1711,24 @@ describe("Web SessionDescriptionHandler", () => {
 
                   it("answer has one m=audio and one m=video", () => {
                     if (!answer) {
-                      fail("Answer undefined");
-                      return;
+                      expect.fail("Answer undefined");
                     }
-                    expect(answer.body).toEqual(exactlyOneField("m=audio"));
-                    expect(answer.body).toEqual(exactlyOneField("m=video"));
+                    expect(answer.body).toStrictEqual(exactlyOneField("m=audio"));
+                    expect(answer.body).toStrictEqual(exactlyOneField("m=video"));
                   });
 
                   it("answer has two a=sendrecv", () => {
                     if (!answer) {
-                      fail("Answer undefined");
-                      return;
+                      expect.fail("Answer undefined");
                     }
-                    expect(answer.body).toEqual(exactlyTwoField("a=sendrecv"));
+                    expect(answer.body).toStrictEqual(exactlyTwoField("a=sendrecv"));
                   });
 
                   it("answer has at least one a=candidate", () => {
                     if (!answer) {
-                      fail("Answer undefined");
-                      return;
+                      expect.fail("Answer undefined");
                     }
-                    expect(answer.body).toEqual(atLeastOneField("a=candidate"));
+                    expect(answer.body).toStrictEqual(atLeastOneField("a=candidate"));
                   });
 
                   it("hasDescription should be true", () => {
@@ -1813,8 +1745,7 @@ describe("Web SessionDescriptionHandler", () => {
                   it("transceiver direction should be sendrecv", () => {
                     const transceivers = sdh2.peerConnection?.getTransceivers();
                     if (!transceivers) {
-                      fail("Transceivers undefined");
-                      return;
+                      expect.fail("Transceivers undefined");
                     }
                     expect(transceivers.length).toBe(2);
                     expect(transceivers[0].direction).toBe("sendrecv");
@@ -1847,8 +1778,7 @@ describe("Web SessionDescriptionHandler", () => {
                     it("transceiver direction should be sendrecv", () => {
                       const transceivers = sdh1.peerConnection?.getTransceivers();
                       if (!transceivers) {
-                        fail("Transceivers undefined");
-                        return;
+                        expect.fail("Transceivers undefined");
                       }
                       expect(transceivers.length).toBe(2);
                       expect(transceivers[0].direction).toBe("sendrecv");
@@ -1885,8 +1815,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer was created", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
                         expect(offer.body).not.toBe("");
                         expect(offer.contentType).toBe("application/sdp");
@@ -1894,19 +1823,17 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer has one m=audio and one m=video", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                        expect(offer.body).toEqual(exactlyOneField("m=video"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("m=video"));
                       });
 
                       it("offer has at least one a=candidate", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                        expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
                       });
 
                       it("local media stream state", () => {
@@ -1939,8 +1866,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer was created", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
                         expect(offer.body).not.toBe("");
                         expect(offer.contentType).toBe("application/sdp");
@@ -1948,19 +1874,17 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer has one m=audio and one m=video", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                        expect(offer.body).toEqual(exactlyOneField("m=video"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("m=video"));
                       });
 
                       it("offer has at least one a=candidate", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                        expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
                       });
 
                       it("local media stream state", () => {
@@ -1992,8 +1916,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer was created", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
                         expect(offer.body).not.toBe("");
                         expect(offer.contentType).toBe("application/sdp");
@@ -2001,19 +1924,17 @@ describe("Web SessionDescriptionHandler", () => {
 
                       it("offer has one m=audio and one m=video", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(exactlyOneField("m=audio"));
-                        expect(offer.body).toEqual(exactlyOneField("m=video"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("m=audio"));
+                        expect(offer.body).toStrictEqual(exactlyOneField("m=video"));
                       });
 
                       it("offer has at least one a=candidate", () => {
                         if (!offer) {
-                          fail("Offer undefined");
-                          return;
+                          expect.fail("Offer undefined");
                         }
-                        expect(offer.body).toEqual(atLeastOneField("a=candidate"));
+                        expect(offer.body).toStrictEqual(atLeastOneField("a=candidate"));
                       });
 
                       it("local media stream state", () => {
@@ -2060,8 +1981,7 @@ describe("Web SessionDescriptionHandler", () => {
 
                           it("answer was created", () => {
                             if (!answer) {
-                              fail("Answer undefined");
-                              return;
+                              expect.fail("Answer undefined");
                             }
                             expect(answer.body).not.toBe("");
                             expect(answer.contentType).toBe("application/sdp");
@@ -2069,19 +1989,17 @@ describe("Web SessionDescriptionHandler", () => {
 
                           it("answer has one m=audio and one m=video", () => {
                             if (!answer) {
-                              fail("Answer undefined");
-                              return;
+                              expect.fail("Answer undefined");
                             }
-                            expect(answer.body).toEqual(exactlyOneField("m=audio"));
-                            expect(answer.body).toEqual(exactlyOneField("m=video"));
+                            expect(answer.body).toStrictEqual(exactlyOneField("m=audio"));
+                            expect(answer.body).toStrictEqual(exactlyOneField("m=video"));
                           });
 
                           it("answer has at least one a=candidate", () => {
                             if (!answer) {
-                              fail("Answer undefined");
-                              return;
+                              expect.fail("Answer undefined");
                             }
-                            expect(answer.body).toEqual(atLeastOneField("a=candidate"));
+                            expect(answer.body).toStrictEqual(atLeastOneField("a=candidate"));
                           });
 
                           it("hasDescription should be true", () => {

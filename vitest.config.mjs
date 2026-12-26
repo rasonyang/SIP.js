@@ -1,10 +1,12 @@
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-// The specs move here from Karma folder by folder (#24). What is not listed here still runs there, see karma.conf.cjs.
 const common = { restoreMocks: true, testTimeout: 10000, hookTimeout: 10000 };
 // The specs which need WebRTC, and so a browser.
-const webrtc = ["test/spec/extensions/broadsoft/sip-messages-media.spec.ts"];
+const webrtc = [
+  "test/spec/extensions/broadsoft/sip-messages-media.spec.ts",
+  "test/spec/platform/web/{broadsoft-hold-talk,redirected-reinvite,refused-reinvite,session-description-handler}.spec.ts"
+];
 
 export default defineConfig({
   test: {
@@ -15,7 +17,7 @@ export default defineConfig({
           ...common,
           name: "node",
           environment: "node",
-          include: ["test/spec/{core,api,extensions}/**/*.spec.ts"],
+          include: ["test/spec/**/*.spec.ts"],
           exclude: webrtc
         }
       },
