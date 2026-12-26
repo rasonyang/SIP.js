@@ -16,8 +16,6 @@ export namespace Parser {
     let start: number = headerStart;
     // 'end' position of the header.
     let end = 0;
-    // 'partial end' position of the header.
-    let partialEnd = 0;
 
     // End of message.
     if (data.substring(start, start + 2).match(/(^\r\n)/)) {
@@ -26,7 +24,7 @@ export namespace Parser {
 
     while (end === 0) {
       // Partial End of Header.
-      partialEnd = data.indexOf("\r\n", start);
+      const partialEnd: number = data.indexOf("\r\n", start);
 
       // 'indexOf' returns -1 if the value to be found never occurs.
       if (partialEnd === -1) {
@@ -195,7 +193,6 @@ export namespace Parser {
     data: string,
     logger: Logger
   ): IncomingRequestMessage | IncomingResponseMessage | undefined {
-    let headerStart = 0;
     let headerEnd: number = data.indexOf("\r\n");
 
     if (headerEnd === -1) {
@@ -222,7 +219,7 @@ export namespace Parser {
     }
 
     message.data = data;
-    headerStart = headerEnd + 2;
+    let headerStart = headerEnd + 2;
 
     // Loop over every line in data. Detect the end of each header and parse
     // it or simply add to the headers collection.

@@ -33,10 +33,10 @@
     "typescript"
   ],
   "devDependencies": {
-    "@typescript-eslint/eslint-plugin": "^5.40.1",
-    "@typescript-eslint/parser": "^5.40.1",
+    "@eslint/compat": "^2.1.1",
+    "@eslint/js": "^10.0.1",
     "@vitest/browser-playwright": "^5.1.2",
-    "eslint": "^8.25.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-tree-shaking": "^1.10.0",
@@ -47,6 +47,7 @@
     "ts-pegjs": "^1.2.2",
     "tsdown": "^0.23.12",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
   },
   "engines": {
@@ -63,8 +64,8 @@
     "build-and-test": "npm run build && npm run test",
     "copy-dist-files": "cp dist/sip.js dist/sip-$npm_package_version.js && cp dist/sip.min.js dist/sip-$npm_package_version.min.js",
     "generate-grammar": "node build/grammarGenerator.cjs",
-    "lint": "eslint --ext .ts .",
-    "lint-fix": "eslint --ext .ts --fix .",
+    "lint": "eslint .",
+    "lint-fix": "eslint --fix .",
     "test": "npm run build-test && vitest run",
     "version": "sed -i '' \"s/LIBRARY_VERSION = .*/LIBRARY_VERSION = \\\"$npm_package_version\\\";/\" src/version.ts"
   }
