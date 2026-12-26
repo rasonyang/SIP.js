@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from "vitest";
 /**
  * Regression tests for remote control dialog recovery in UserAgentCore.
  *
@@ -22,16 +23,16 @@ interface FakeDialog {
   callId: string;
   localTag: string;
   remoteTag: string;
-  receiveRequest: jasmine.Spy;
+  receiveRequest: Mock;
 }
 
 interface FakeCore {
   dialogs: Map<string, FakeDialog>;
-  replyStateless: jasmine.Spy;
+  replyStateless: Mock;
 }
 
 function makeDialog(id: string, callId: string, localTag: string, remoteTag: string): FakeDialog {
-  return { id, callId, localTag, remoteTag, receiveRequest: jasmine.createSpy("receiveRequest") };
+  return { id, callId, localTag, remoteTag, receiveRequest: vi.fn() };
 }
 
 /**
@@ -56,7 +57,7 @@ function makeCore(dialogs: Array<FakeDialog>): UserAgentCore & FakeCore {
       /* noop */
     }
   };
-  core.replyStateless = jasmine.createSpy("replyStateless");
+  core.replyStateless = vi.fn();
   return core;
 }
 
@@ -116,7 +117,7 @@ describe("UserAgentCore remote control dialog recovery", () => {
     const core = makeCore([dialog]);
     dispatch(core, makeRequest({ callId: CALL_ID, toTag: SERVER_TAG, fromTag: SERVER_TAG, event: "presence" }));
     expect(dialog.receiveRequest).not.toHaveBeenCalled();
-    expect(core.replyStateless).toHaveBeenCalledWith(jasmine.anything(), { statusCode: 481 });
+    expect(core.replyStateless.mock.calls).toStrictEqual([[expect.anything(), { statusCode: 481 }]]);
   });
 
   it("still rejects a non-NOTIFY request with an unmatched To tag", () => {
@@ -124,7 +125,7 @@ describe("UserAgentCore remote control dialog recovery", () => {
     const core = makeCore([dialog]);
     dispatch(core, makeRequest({ method: "BYE", callId: CALL_ID, toTag: SERVER_TAG, fromTag: SERVER_TAG }));
     expect(dialog.receiveRequest).not.toHaveBeenCalled();
-    expect(core.replyStateless).toHaveBeenCalledWith(jasmine.anything(), { statusCode: 481 });
+    expect(core.replyStateless.mock.calls).toStrictEqual([[expect.anything(), { statusCode: 481 }]]);
   });
 
   it("does not reach across calls: a different Call-ID is still rejected", () => {
@@ -132,7 +133,7 @@ describe("UserAgentCore remote control dialog recovery", () => {
     const core = makeCore([dialog]);
     dispatch(core, makeRequest({ callId: "other-call-id", toTag: SERVER_TAG, fromTag: SERVER_TAG, event: "talk" }));
     expect(dialog.receiveRequest).not.toHaveBeenCalled();
-    expect(core.replyStateless).toHaveBeenCalledWith(jasmine.anything(), { statusCode: 481 });
+    expect(core.replyStateless.mock.calls).toStrictEqual([[expect.anything(), { statusCode: 481 }]]);
   });
 
   it("requires the remote tag to match, so a foreign From tag is still rejected", () => {
@@ -140,7 +141,7 @@ describe("UserAgentCore remote control dialog recovery", () => {
     const core = makeCore([dialog]);
     dispatch(core, makeRequest({ callId: CALL_ID, toTag: "zzz", fromTag: "zzz", event: "talk" }));
     expect(dialog.receiveRequest).not.toHaveBeenCalled();
-    expect(core.replyStateless).toHaveBeenCalledWith(jasmine.anything(), { statusCode: 481 });
+    expect(core.replyStateless.mock.calls).toStrictEqual([[expect.anything(), { statusCode: 481 }]]);
   });
 
   it("rejects rather than guesses when two dialogs share Call-ID and remote tag", () => {
@@ -150,7 +151,7 @@ describe("UserAgentCore remote control dialog recovery", () => {
     dispatch(core, makeRequest({ callId: CALL_ID, toTag: SERVER_TAG, fromTag: SERVER_TAG, event: "talk" }));
     expect(first.receiveRequest).not.toHaveBeenCalled();
     expect(second.receiveRequest).not.toHaveBeenCalled();
-    expect(core.replyStateless).toHaveBeenCalledWith(jasmine.anything(), { statusCode: 481 });
+    expect(core.replyStateless.mock.calls).toStrictEqual([[expect.anything(), { statusCode: 481 }]]);
   });
 
   it("still rejects a NOTIFY without an Event header with 489", () => {
@@ -158,6 +159,6 @@ describe("UserAgentCore remote control dialog recovery", () => {
     const core = makeCore([dialog]);
     dispatch(core, makeRequest({ callId: CALL_ID, toTag: SERVER_TAG, fromTag: SERVER_TAG }));
     expect(dialog.receiveRequest).not.toHaveBeenCalled();
-    expect(core.replyStateless).toHaveBeenCalledWith(jasmine.anything(), { statusCode: 489 });
+    expect(core.replyStateless.mock.calls).toStrictEqual([[expect.anything(), { statusCode: 489 }]]);
   });
 });

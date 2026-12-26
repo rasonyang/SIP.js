@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from "vitest";
 import { Grammar, URI, equivalentURI } from "../../../lib/grammar/index.js";
 
 // TODO:
@@ -51,27 +52,27 @@ describe("Core URI", () => {
 
     it("does not set a parameter with a undefined key", () => {
       uri.setParam(undefined, "value");
-      expect(uri.parameters).toEqual({});
+      expect(uri.parameters).toStrictEqual({});
     });
 
     it("sets a parameter with a null value", () => {
       uri.setParam("key", null);
-      expect(uri.parameters).toEqual({ key: null });
+      expect(uri.parameters).toStrictEqual({ key: null });
     });
 
     it("sets a parameter with a key and value", () => {
       uri.setParam("key", "value");
-      expect(uri.parameters).toEqual({ key: "value" });
+      expect(uri.parameters).toStrictEqual({ key: "value" });
     });
 
     it("sets a parameter and make the key lowercase", () => {
       uri.setParam("KEY", "value");
-      expect(uri.parameters).toEqual({ key: "value" });
+      expect(uri.parameters).toStrictEqual({ key: "value" });
     });
 
     it("sets a parameter and doesn't change the case", () => {
       uri.setParam("key", "VALUE");
-      expect(uri.parameters).toEqual({ key: "VALUE" });
+      expect(uri.parameters).toStrictEqual({ key: "VALUE" });
     });
   });
 
@@ -129,12 +130,12 @@ describe("Core URI", () => {
     });
 
     it("returns the value of the deleted key", () => {
-      expect(uri.deleteParam("key")).toEqual("value");
+      expect(uri.deleteParam("key")).toStrictEqual("value");
     });
 
     it("does not delete a key that does not exist", () => {
       uri.deleteParam("does not exist");
-      expect(uri.parameters).toEqual({ key: "value", key2: "value2" });
+      expect(uri.parameters).toStrictEqual({ key: "value", key2: "value2" });
     });
 
     it("does not return a value if the key does not exist", () => {
@@ -149,7 +150,7 @@ describe("Core URI", () => {
 
     it("empties the parameter list", () => {
       uri.clearParams();
-      expect(uri.parameters).toEqual({});
+      expect(uri.parameters).toStrictEqual({});
     });
 
     it("does not make the parameter list undefined", () => {
@@ -160,112 +161,112 @@ describe("Core URI", () => {
 
   describe(".setHeader", () => {
     it("adds the header if it does not exist", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       const name = "name";
       const value = "value";
       uri.setHeader(name, value);
-      expect(uri.headers).toEqual({ Name: [value] });
+      expect(uri.headers).toStrictEqual({ Name: [value] });
     });
 
     it("replaces the header if it already exists", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       const name = "name";
       const value1 = "value1";
       uri.setHeader(name, value1);
-      expect(uri.headers).toEqual({ Name: [value1] });
+      expect(uri.headers).toStrictEqual({ Name: [value1] });
       const value2 = "value2";
       uri.setHeader(name, value2);
-      expect(uri.headers).not.toEqual({ Name: [value1] });
-      expect(uri.headers).toEqual({ Name: [value2] });
+      expect(uri.headers).not.toStrictEqual({ Name: [value1] });
+      expect(uri.headers).toStrictEqual({ Name: [value2] });
     });
   });
 
   describe(".getHeader", () => {
     it("returns undefined if the header does not exist", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       expect(uri.getHeader("anything")).toBeUndefined();
     });
 
     it("returns an array of the header that it found", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       const name = "name";
       const value = "value";
       uri.setHeader(name, value);
-      expect(uri.headers).toEqual({ Name: [value] });
-      expect(uri.getHeader(name)).toEqual([value]);
+      expect(uri.headers).toStrictEqual({ Name: [value] });
+      expect(uri.getHeader(name)).toStrictEqual([value]);
     });
   });
 
   describe(".hasHeader", () => {
     it("returns true if the header exists", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       const name = "name";
       const value = "value";
       uri.setHeader(name, value);
-      expect(uri.headers).toEqual({ Name: [value] });
+      expect(uri.headers).toStrictEqual({ Name: [value] });
       expect(uri.hasHeader(name)).toBe(true);
     });
     it("returns false if the header does not exist", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       expect(uri.hasHeader("anything")).toBe(false);
     });
   });
 
   describe(".deleteHeader", () => {
     it("deletes the given header from the headers list", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       const name1 = "name1";
       const value1 = "value1";
       const name2 = "name2";
       const value2 = "value2";
       uri.setHeader(name1, value1);
       uri.setHeader(name2, value2);
-      expect(uri.headers).toEqual({ Name1: [value1], Name2: [value2] });
+      expect(uri.headers).toStrictEqual({ Name1: [value1], Name2: [value2] });
       uri.deleteHeader(name1);
-      expect(uri.headers).not.toEqual({ Name1: [value1], Name2: [value2] });
-      expect(uri.headers).toEqual({ Name2: [value2] });
+      expect(uri.headers).not.toStrictEqual({ Name1: [value1], Name2: [value2] });
+      expect(uri.headers).toStrictEqual({ Name2: [value2] });
     });
 
     it("returns the deleted value", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       const name1 = "name1";
       const value1 = "value1";
       const name2 = "name2";
       const value2 = "value2";
       uri.setHeader(name1, value1);
       uri.setHeader(name2, value2);
-      expect(uri.headers).toEqual({ Name1: [value1], Name2: [value2] });
-      expect(uri.deleteHeader(name1)).toEqual([value1]);
-      expect(uri.headers).not.toEqual({ Name1: [value1], Name2: [value2] });
-      expect(uri.headers).toEqual({ Name2: [value2] });
+      expect(uri.headers).toStrictEqual({ Name1: [value1], Name2: [value2] });
+      expect(uri.deleteHeader(name1)).toStrictEqual([value1]);
+      expect(uri.headers).not.toStrictEqual({ Name1: [value1], Name2: [value2] });
+      expect(uri.headers).toStrictEqual({ Name2: [value2] });
     });
 
     it("does not delete anything if it cannot find the header", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       const name1 = "name1";
       const value1 = "value1";
       const name2 = "name2";
       const value2 = "value2";
       uri.setHeader(name1, value1);
       uri.setHeader(name2, value2);
-      expect(uri.headers).toEqual({ Name1: [value1], Name2: [value2] });
+      expect(uri.headers).toStrictEqual({ Name1: [value1], Name2: [value2] });
       expect(uri.deleteHeader("name3")).toBeUndefined();
-      expect(uri.headers).toEqual({ Name1: [value1], Name2: [value2] });
+      expect(uri.headers).toStrictEqual({ Name1: [value1], Name2: [value2] });
     });
   });
 
   describe(".clearHeaders", () => {
     it("should remove all the headers from the headers variable", () => {
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
       const name1 = "name1";
       const value1 = "value1";
       const name2 = "name2";
       const value2 = "value2";
       uri.setHeader(name1, value1);
       uri.setHeader(name2, value2);
-      expect(uri.headers).toEqual({ Name1: [value1], Name2: [value2] });
+      expect(uri.headers).toStrictEqual({ Name1: [value1], Name2: [value2] });
       uri.clearHeaders();
-      expect(uri.headers).toEqual({});
+      expect(uri.headers).toStrictEqual({});
     });
   });
 
@@ -274,23 +275,23 @@ describe("Core URI", () => {
 
     expect(clonedURI).toBeDefined();
 
-    expect(clonedURI).toEqual(uri);
+    expect(clonedURI).toStrictEqual(uri);
 
-    expect(clonedURI.scheme).toEqual(uri.scheme);
-    expect(clonedURI.user).toEqual(uri.user);
-    expect(clonedURI.host).toEqual(uri.host);
-    expect(clonedURI.port).toEqual(uri.port);
-    expect(clonedURI.parameters).toEqual(uri.parameters);
-    expect(clonedURI.headers).toEqual(uri.headers);
+    expect(clonedURI.scheme).toStrictEqual(uri.scheme);
+    expect(clonedURI.user).toStrictEqual(uri.user);
+    expect(clonedURI.host).toStrictEqual(uri.host);
+    expect(clonedURI.port).toStrictEqual(uri.port);
+    expect(clonedURI.parameters).toStrictEqual(uri.parameters);
+    expect(clonedURI.headers).toStrictEqual(uri.headers);
 
-    expect(clonedURI._raw.scheme).toEqual(uri._raw.scheme);
-    expect(clonedURI._raw.user).toEqual(uri._raw.user);
-    expect(clonedURI._raw.host).toEqual(uri._raw.host);
-    expect(clonedURI._raw.port).toEqual(uri._raw.port);
+    expect(clonedURI._raw.scheme).toStrictEqual(uri._raw.scheme);
+    expect(clonedURI._raw.user).toStrictEqual(uri._raw.user);
+    expect(clonedURI._raw.host).toStrictEqual(uri._raw.host);
+    expect(clonedURI._raw.port).toStrictEqual(uri._raw.port);
   });
 
   it(".toString: be able to create a string of itself", () => {
-    expect(typeof uri.toString()).toEqual("string");
+    expect(typeof uri.toString()).toStrictEqual("string");
   });
 
   it("should parse a URI from a valid string", () => {
@@ -302,11 +303,11 @@ describe("Core URI", () => {
       throw new Error("parsedURI undefined");
     }
 
-    expect(parsedURI.user).toEqual(user);
-    expect(parsedURI.user).toEqual(uri.user);
+    expect(parsedURI.user).toStrictEqual(user);
+    expect(parsedURI.user).toStrictEqual(uri.user);
 
-    expect(parsedURI.host).toEqual(host);
-    expect(parsedURI.host).toEqual(uri.host);
+    expect(parsedURI.host).toStrictEqual(host);
+    expect(parsedURI.host).toStrictEqual(uri.host);
   });
 
   it(".parse does not parse a URI from an invalid string", () => {
@@ -329,7 +330,7 @@ describe("Core URI", () => {
 
     function itParses(property: string, expected: string | number): void {
       it("parses the " + property, () => {
-        expect(uri[property]).toEqual(expected);
+        expect(uri[property]).toStrictEqual(expected);
       });
     }
 
@@ -339,19 +340,19 @@ describe("Core URI", () => {
     itParses("port", 6060);
 
     it('parses non-undefined parameter "transport"', () => {
-      expect(uri.hasParam("transport")).toEqual(true);
-      expect(uri.getParam("transport")).toEqual("tcp");
+      expect(uri.hasParam("transport")).toStrictEqual(true);
+      expect(uri.getParam("transport")).toStrictEqual("tcp");
     });
 
     it('doesn\'t parse missing parameter "nooo"', () => {
-      expect(uri.hasParam("nooo")).toEqual(false);
-      expect(uri.getParam("nooo")).toEqual(undefined);
+      expect(uri.hasParam("nooo")).toStrictEqual(false);
+      expect(uri.getParam("nooo")).toStrictEqual(undefined);
     });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     function itsMethod(testName: string, methodName: string, methodArg: any, expected: any): void {
       it(testName, () => {
-        expect(uri[methodName](methodArg)).toEqual(expected);
+        expect(uri[methodName](methodArg)).toStrictEqual(expected);
       });
     }
 
@@ -382,20 +383,22 @@ describe("Core URI", () => {
       });
 
       it("sets the user correctly", () => {
-        expect(uri.user).toEqual(newUser);
+        expect(uri.user).toStrictEqual(newUser);
       });
 
       it('can delete parameter "foo" and delete header "x-header-1"', () => {
-        expect(uri.deleteParam("foo")).toEqual("ABc");
-        expect(uri.deleteHeader("x-header-1")).toEqual(["AaA1", "AAA2"]);
-        expect(uri.toString()).toEqual("sip:I%C3%B1aki:PASSWD@versatica.com:6060;transport=tcp;baz?X-Header-2=BbB");
+        expect(uri.deleteParam("foo")).toStrictEqual("ABc");
+        expect(uri.deleteHeader("x-header-1")).toStrictEqual(["AaA1", "AAA2"]);
+        expect(uri.toString()).toStrictEqual(
+          "sip:I%C3%B1aki:PASSWD@versatica.com:6060;transport=tcp;baz?X-Header-2=BbB"
+        );
       });
 
       it("can clear parameters and headers, and nullify the port", () => {
         uri.clearParams();
         uri.clearHeaders();
         uri.port = undefined;
-        expect(uri.toString()).toEqual("sip:I%C3%B1aki:PASSWD@versatica.com");
+        expect(uri.toString()).toStrictEqual("sip:I%C3%B1aki:PASSWD@versatica.com");
       });
     });
   });
@@ -407,7 +410,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(true);
+        expect(equivalentURI(a, b)).toStrictEqual(true);
       }
     });
 
@@ -417,7 +420,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(true);
+        expect(equivalentURI(a, b)).toStrictEqual(true);
       }
     });
 
@@ -427,7 +430,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(true);
+        expect(equivalentURI(a, b)).toStrictEqual(true);
       }
     });
 
@@ -437,7 +440,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(true);
+        expect(equivalentURI(a, b)).toStrictEqual(true);
       }
     });
 
@@ -447,7 +450,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(false);
+        expect(equivalentURI(a, b)).toStrictEqual(false);
       }
     });
 
@@ -457,7 +460,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(false);
+        expect(equivalentURI(a, b)).toStrictEqual(false);
       }
     });
 
@@ -467,7 +470,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(false);
+        expect(equivalentURI(a, b)).toStrictEqual(false);
       }
     });
 
@@ -477,7 +480,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(false);
+        expect(equivalentURI(a, b)).toStrictEqual(false);
       }
     });
 
@@ -487,7 +490,7 @@ describe("Core URI", () => {
       expect(a instanceof URI).toBe(true);
       expect(b instanceof URI).toBe(true);
       if (a instanceof URI && b instanceof URI) {
-        expect(equivalentURI(a, b)).toEqual(false);
+        expect(equivalentURI(a, b)).toStrictEqual(false);
       }
     });
   });

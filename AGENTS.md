@@ -14,7 +14,7 @@ A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own
 ## Commands
 
 - `npm run build` lints and writes `lib/`.
-- `npm test` runs all specs in headless Chrome. They import from `lib/`, so build first.
+- `npm test` runs all specs. They import from `lib/`, so build first. Until all have moved to Vitest (#24), a new spec is for the runner of its folder: Vitest for `test/spec/core`, Karma for the others.
 
 ## Rules
 

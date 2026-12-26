@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 import { UserAgent } from "../../../lib/api/index.js";
 import {
   AckableIncomingResponseWithSession,
@@ -18,6 +19,7 @@ import {
   InviteUserAgentClient,
   OutgoingInviteRequest,
   OutgoingPublishRequest,
+  OutgoingInviteRequestDelegate,
   OutgoingRequestDelegate,
   OutgoingRequestMessage,
   OutgoingSubscribeRequest,
@@ -49,7 +51,7 @@ import {
   makeUserAgentCoreConfigurationFromUserAgent
 } from "../../support/core/mocks.js";
 
-import { soon } from "../../support/api/utils.js";
+import { soon } from "../../support/core/utils.js";
 
 describe("Core UserAgentCore", () => {
   const userAlice = "alice";
@@ -62,8 +64,8 @@ describe("Core UserAgentCore", () => {
   let configurationBob: UserAgentCoreConfiguration;
   let coreAlice: UserAgentCore;
   let coreBob: UserAgentCore;
-  let transportAlice: jasmine.SpyObj<Transport>;
-  let transportBob: jasmine.SpyObj<Transport>;
+  let transportAlice: Mocked<Transport>;
+  let transportBob: Mocked<Transport>;
   let uaAlice: UserAgent;
   let uaBob: UserAgent;
 
@@ -96,7 +98,7 @@ describe("Core UserAgentCore", () => {
       let to: URI;
       let contact: string;
       let message: OutgoingRequestMessage;
-      let delegate: jasmine.SpyObj<Required<OutgoingRequestDelegate>>;
+      let delegate: Mocked<Required<OutgoingInviteRequestDelegate>>;
       let request: OutgoingInviteRequest;
 
       beforeEach(() => {
@@ -109,26 +111,26 @@ describe("Core UserAgentCore", () => {
         contact = uaAlice.contact.toString();
         const extraHeaders = [`Contact: ${contact}`];
         message = coreAlice.makeOutgoingRequestMessage(C.INVITE, ruri, from, to, {}, extraHeaders);
-        delegate = makeMockOutgoingRequestDelegate();
+        delegate = makeMockOutgoingRequestDelegate() as Mocked<Required<OutgoingInviteRequestDelegate>>;
       });
 
       describe("Transport Error occurs", () => {
-        beforeEach((done) => {
-          transportAlice.send.and.callFake(() => Promise.reject(new TransportError("Test error.")));
+        beforeEach(async () => {
+          transportAlice.send.mockImplementation(() => Promise.reject(new TransportError("Test error.")));
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE, then receives internal 503 Service Unavailable", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(1);
-          expect(transportAlice.send.calls.all()[0].args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(0);
           expect(delegate.onProgress).toHaveBeenCalledTimes(0);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(1);
           expect(delegate.onTrying).toHaveBeenCalledTimes(0);
-          expect((delegate.onReject.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(503);
+          expect((delegate.onReject.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(503);
         });
 
         it("Bob's UAS sends nothing", () => {
@@ -137,7 +139,7 @@ describe("Core UserAgentCore", () => {
       });
 
       describe("Alice CANCELs the request", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -152,32 +154,32 @@ describe("Core UserAgentCore", () => {
           request = coreAlice.invite(message);
           request.delegate = delegate;
           request.cancel();
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE, then CANCEL, then ACK", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(3);
-          expect(transportAlice.send.calls.all()[0].args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.all()[1].args[0]).toMatch(new RegExp(`^CANCEL ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.all()[2].args[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[1][0]).toMatch(new RegExp(`^CANCEL ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[2][0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(0);
           expect(delegate.onProgress).toHaveBeenCalledTimes(0);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(1);
           expect(delegate.onTrying).toHaveBeenCalledTimes(1);
-          expect((delegate.onReject.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(487);
+          expect((delegate.onReject.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(487);
         });
 
         it("Bob's UAS sends 100 Trying, then 200 Ok (to CANCEL), then 487 Request Terminated", () => {
           expect(transportBob.send).toHaveBeenCalledTimes(3);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 487 Request Terminated`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 487 Request Terminated`));
         });
       });
 
       describe("Bob redirects", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -187,55 +189,55 @@ describe("Core UserAgentCore", () => {
           };
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE, then ACK", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(2);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(0);
           expect(delegate.onProgress).toHaveBeenCalledTimes(0);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(1);
           expect(delegate.onReject).toHaveBeenCalledTimes(0);
           expect(delegate.onTrying).toHaveBeenCalledTimes(1);
-          expect((delegate.onRedirect.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(302);
+          expect((delegate.onRedirect.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(302);
         });
 
         it("Bob's UAS sends 100 Trying, then 302 Moved Temporarily", () => {
           expect(transportBob.send).toHaveBeenCalledTimes(2);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 302 Moved Temporarily`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 302 Moved Temporarily`));
         });
       });
 
       describe("Bob rejects (without delegate)", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE then an ACK", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(2);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(0);
           expect(delegate.onProgress).toHaveBeenCalledTimes(0);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(1);
           expect(delegate.onTrying).toHaveBeenCalledTimes(0);
-          expect((delegate.onReject.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(486);
+          expect((delegate.onReject.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(486);
         });
 
         it("Bob's UAS sends 100 Trying then 486 Busy Here", () => {
           expect(transportBob.send).toHaveBeenCalledTimes(1);
-          expect(transportBob.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 486 Busy Here`));
+          expect(transportBob.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 486 Busy Here`));
         });
       });
 
       describe("Bob progresses then rejects", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -246,31 +248,31 @@ describe("Core UserAgentCore", () => {
           };
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE, then ACK", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(2);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^ACK ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(0);
           expect(delegate.onProgress).toHaveBeenCalledTimes(1);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(1);
           expect(delegate.onTrying).toHaveBeenCalledTimes(1);
-          expect((delegate.onReject.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(486);
+          expect((delegate.onReject.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(486);
         });
 
         it("Bob's UAS sends 100 Trying, then 180 Ringing, then 486 Busy Here", () => {
           expect(transportBob.send).toHaveBeenCalledTimes(3);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 486 Busy Here`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 486 Busy Here`));
         });
       });
 
       describe("Bob progresses and accepts, Alice sends ACK with wrong CSeq", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -282,7 +284,7 @@ describe("Core UserAgentCore", () => {
               });
             }
           };
-          delegate.onAccept.and.callFake((response: AckableIncomingResponseWithSession) => {
+          delegate.onAccept.mockImplementation((response: AckableIncomingResponseWithSession) => {
             if (!(request instanceof InviteUserAgentClient)) {
               throw new Error("Request not InviteUserAgentClient");
             }
@@ -299,32 +301,32 @@ describe("Core UserAgentCore", () => {
           });
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 3000); // allows 2 retransmissions of ACK
+          await new Promise((resolve) => setTimeout(resolve, 3000)); // allows 2 retransmissions of ACK
         });
 
         it("Alice's UAC sends an INVITE, then retransmits wrong ACK (3x)", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(4); // INVITE + 3 ACKs
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
           expect(delegate.onProgress).toHaveBeenCalledTimes(1);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(0);
           expect(delegate.onTrying).toHaveBeenCalledTimes(1);
-          expect((delegate.onAccept.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(200);
+          expect((delegate.onAccept.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(200);
         });
 
         it("Bob's UAS sends 100 Trying, then 180 Ringing, 200 OK (3x)", () => {
           expect(transportBob.send).toHaveBeenCalledTimes(5);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-          expect(transportBob.send.calls.all()[3].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[3][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
         });
       });
 
       describe("Bob progresses and accepts, but Alice never sends an ACK", () => {
         beforeEach(async () => {
-          jasmine.clock().install();
+          vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -344,38 +346,38 @@ describe("Core UserAgentCore", () => {
         });
 
         afterEach(() => {
-          jasmine.clock().uninstall();
+          vi.useRealTimers();
         });
 
         it("Alice's UAC sends an INVITE, then...", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(2); // 2nd time is 200 OK to the BYE
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
           expect(delegate.onProgress).toHaveBeenCalledTimes(1);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(0);
           expect(delegate.onTrying).toHaveBeenCalledTimes(1);
-          expect((delegate.onAccept.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(200);
+          expect((delegate.onAccept.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(200);
         });
 
         it("Bob's UAS sends 100 Trying, then 180 Ringing, 200 OK (11x), times out, and sends BYE", () => {
           expect(transportBob.send).toHaveBeenCalledTimes(14);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-          expect(transportBob.send.calls.all()[3].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-          expect(transportBob.send.calls.all()[4].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-          expect(transportBob.send.calls.all()[13].args[0]).toMatch(
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[3][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[4][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[13][0]).toMatch(
             new RegExp(`^BYE ${uaAlice.contact.uri.toString()} SIP/2.0`)
           );
         });
       });
 
       describe("Bob progresses and accepts, but Alice never sends an ACK, Bob withholds BYE", () => {
-        let sessionDelegate: jasmine.SpyObj<Required<SessionDelegate>>;
+        let sessionDelegate: Mocked<Required<SessionDelegate>>;
 
         beforeEach(async () => {
-          jasmine.clock().install();
+          vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
           sessionDelegate = makeMockSessionDelegate();
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
@@ -396,27 +398,27 @@ describe("Core UserAgentCore", () => {
         });
 
         afterEach(() => {
-          jasmine.clock().uninstall();
+          vi.useRealTimers();
         });
 
         it("Alice's UAC sends an INVITE, then...", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(1);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
           expect(delegate.onProgress).toHaveBeenCalledTimes(1);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(0);
           expect(delegate.onTrying).toHaveBeenCalledTimes(1);
-          expect((delegate.onAccept.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(200);
+          expect((delegate.onAccept.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(200);
         });
 
         it("Bob's UAS sends 100 Trying, then 180 Ringing, 200 OK (11x), and times out", () => {
           expect(transportBob.send).toHaveBeenCalledTimes(13);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-          expect(transportBob.send.calls.all()[3].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-          expect(transportBob.send.calls.all()[12].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[3][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[12][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           expect(sessionDelegate.onAckTimeout).toHaveBeenCalledTimes(1);
         });
       });
@@ -428,7 +430,7 @@ describe("Core UserAgentCore", () => {
       let to: URI;
       let contact: string;
       let message: OutgoingRequestMessage;
-      let delegate: jasmine.SpyObj<Required<OutgoingRequestDelegate>>;
+      let delegate: Mocked<Required<OutgoingInviteRequestDelegate>>;
       let request: OutgoingInviteRequest;
 
       beforeEach(() => {
@@ -445,14 +447,14 @@ describe("Core UserAgentCore", () => {
           contentType: "application/sdp",
           content: "Offer"
         });
-        delegate = makeMockOutgoingRequestDelegate();
+        delegate = makeMockOutgoingRequestDelegate() as Mocked<Required<OutgoingInviteRequestDelegate>>;
       });
 
       describe("Bob accepts with Answer in 200", () => {
         let sessionAlice: Session;
         let sessionBob: Session;
 
-        beforeEach((done) => {
+        beforeEach(async () => {
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -465,20 +467,20 @@ describe("Core UserAgentCore", () => {
               sessionBob = response.session;
             }
           };
-          delegate.onAccept.and.callFake((response: AckableIncomingResponseWithSession) => {
+          delegate.onAccept.mockImplementation((response: AckableIncomingResponseWithSession) => {
             sessionAlice = response.session;
             response.ack();
           });
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE with Offer, then an ACK, and has stable session", () => {
           expect(sessionAlice.signalingState === SignalingState.Stable);
           expect(transportAlice.send).toHaveBeenCalledTimes(2);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
             new RegExp(`^ACK ${uaBob.contact.uri.toString()} SIP/2.0`)
           );
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
@@ -491,9 +493,9 @@ describe("Core UserAgentCore", () => {
         it("Bob's UAS sends 100 Trying, then 200 Ok with Answer, and has stable session", () => {
           expect(sessionBob.signalingState === SignalingState.Stable);
           expect(transportBob.send).toHaveBeenCalledTimes(3);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
         });
       });
 
@@ -501,7 +503,7 @@ describe("Core UserAgentCore", () => {
         let sessionAlice: Session;
         let sessionBob: Session;
 
-        beforeEach((done) => {
+        beforeEach(async () => {
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -517,20 +519,20 @@ describe("Core UserAgentCore", () => {
               sessionBob = response.session;
             }
           };
-          delegate.onAccept.and.callFake((response: AckableIncomingResponseWithSession) => {
+          delegate.onAccept.mockImplementation((response: AckableIncomingResponseWithSession) => {
             sessionAlice = response.session;
             response.ack();
           });
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE with Offer, then an ACK, and has stable session", () => {
           expect(sessionAlice.signalingState === SignalingState.Stable);
           expect(transportAlice.send).toHaveBeenCalledTimes(2);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
             new RegExp(`^ACK ${uaBob.contact.uri.toString()} SIP/2.0`)
           );
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
@@ -543,9 +545,9 @@ describe("Core UserAgentCore", () => {
         it("Bob's UAS sends 100 Trying, then 183 Session Progress with Answer, and has stable session", () => {
           expect(sessionBob.signalingState === SignalingState.Stable);
           expect(transportBob.send).toHaveBeenCalledTimes(3);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 183 Session Progress`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 183 Session Progress`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
         });
       });
 
@@ -553,7 +555,7 @@ describe("Core UserAgentCore", () => {
         let sessionAlice: Session;
         let sessionBob: Session;
 
-        beforeEach((done) => {
+        beforeEach(async () => {
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -575,11 +577,11 @@ describe("Core UserAgentCore", () => {
               };
             }
           };
-          delegate.onAccept.and.callFake((response: AckableIncomingResponseWithSession) => {
+          delegate.onAccept.mockImplementation((response: AckableIncomingResponseWithSession) => {
             sessionAlice = response.session;
             response.ack();
           });
-          delegate.onProgress.and.callFake((response: PrackableIncomingResponseWithSession) => {
+          delegate.onProgress.mockImplementation((response: PrackableIncomingResponseWithSession) => {
             sessionAlice = response.session;
             response.prack({
               extraHeaders: [`RAck: ${response.message.getHeader("rseq")} ${response.message.getHeader("cseq")}`]
@@ -587,17 +589,17 @@ describe("Core UserAgentCore", () => {
           });
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE with Offer, then a PRACK and ACK, and has stable session", () => {
           expect(sessionAlice.signalingState === SignalingState.Stable);
           expect(transportAlice.send).toHaveBeenCalledTimes(3);
-          expect(transportAlice.send.calls.all()[0].args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.all()[1].args[0]).toMatch(
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[1][0]).toMatch(
             new RegExp(`^PRACK ${uaBob.contact.uri.toString()} SIP/2.0`)
           );
-          expect(transportAlice.send.calls.all()[2].args[0]).toMatch(
+          expect(transportAlice.send.mock.calls[2][0]).toMatch(
             new RegExp(`^ACK ${uaBob.contact.uri.toString()} SIP/2.0`)
           );
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
@@ -610,10 +612,10 @@ describe("Core UserAgentCore", () => {
         it("Bob's UAS sends 100 Trying, then 183 Session Progress with Answer, and has stable session", () => {
           expect(sessionBob.signalingState === SignalingState.Stable);
           expect(transportBob.send).toHaveBeenCalledTimes(4);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 183 Session Progress`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-          expect(transportBob.send.calls.all()[3].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 183 Session Progress`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[3][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
         });
       });
     });
@@ -624,7 +626,7 @@ describe("Core UserAgentCore", () => {
       let to: URI;
       let contact: string;
       let message: OutgoingRequestMessage;
-      let delegate: jasmine.SpyObj<Required<OutgoingRequestDelegate>>;
+      let delegate: Mocked<Required<OutgoingInviteRequestDelegate>>;
       let request: OutgoingInviteRequest;
 
       beforeEach(() => {
@@ -637,16 +639,16 @@ describe("Core UserAgentCore", () => {
         contact = uaAlice.contact.toString();
         const extraHeaders = [`Contact: ${contact}`];
         message = coreAlice.makeOutgoingRequestMessage(C.INVITE, ruri, from, to, {}, extraHeaders);
-        delegate = makeMockOutgoingRequestDelegate();
+        delegate = makeMockOutgoingRequestDelegate() as Mocked<Required<OutgoingInviteRequestDelegate>>;
       });
 
       describe("Bob accepts with Offer in 200", () => {
         let sessionAlice: Session;
-        let sessionAliceDelegate: jasmine.SpyObj<Required<SessionDelegate>>;
+        let sessionAliceDelegate: Mocked<Required<SessionDelegate>>;
         let sessionBob: Session;
-        let sessionBobDelegate: jasmine.SpyObj<Required<SessionDelegate>>;
+        let sessionBobDelegate: Mocked<Required<SessionDelegate>>;
 
-        beforeEach((done) => {
+        beforeEach(async () => {
           coreBob.delegate = {
             onInvite: (incomingRequest: IncomingInviteRequest): void => {
               // Automatically send 100 Trying to mirror current UA behavior
@@ -661,7 +663,7 @@ describe("Core UserAgentCore", () => {
               sessionBob.delegate = sessionBobDelegate;
             }
           };
-          delegate.onAccept.and.callFake((response: AckableIncomingResponseWithSession) => {
+          delegate.onAccept.mockImplementation((response: AckableIncomingResponseWithSession) => {
             sessionAlice = response.session;
             sessionAliceDelegate = makeMockSessionDelegate();
             sessionAlice.delegate = sessionAliceDelegate;
@@ -671,14 +673,14 @@ describe("Core UserAgentCore", () => {
           });
           request = coreAlice.invite(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an INVITE, then ACKs with Answer, and has stable session", () => {
           expect(sessionAlice.signalingState === SignalingState.Stable);
           expect(transportAlice.send).toHaveBeenCalledTimes(2);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
-          expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^INVITE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
             new RegExp(`^ACK ${uaBob.contact.uri.toString()} SIP/2.0`)
           );
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
@@ -691,23 +693,23 @@ describe("Core UserAgentCore", () => {
         it("Bob's UAS sends 100 Trying, then 200 Ok with Offer, and has stable session", () => {
           expect(sessionBob.signalingState === SignalingState.Stable);
           expect(transportBob.send).toHaveBeenCalledTimes(3);
-          expect(transportBob.send.calls.all()[0].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-          expect(transportBob.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
-          expect(transportBob.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+          expect(transportBob.send.mock.calls[0][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+          expect(transportBob.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 180 Ringing`));
+          expect(transportBob.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
         });
 
         describe("Alice sends an in dialog BYE", () => {
-          beforeEach((done) => {
-            sessionBobDelegate.onBye.and.callFake((incomingRequest: IncomingByeRequest) => {
+          beforeEach(async () => {
+            sessionBobDelegate.onBye.mockImplementation((incomingRequest: IncomingByeRequest) => {
               incomingRequest.accept();
             });
             sessionAlice.bye();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAC sends a BYE", () => {
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^BYE ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -715,22 +717,22 @@ describe("Core UserAgentCore", () => {
           it("Bob's UAS receives a BYE and sends an 200 Ok", () => {
             expect(sessionBobDelegate.onBye).toHaveBeenCalledTimes(1);
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Bob sends an in dialog BYE", () => {
-          beforeEach((done) => {
-            sessionAliceDelegate.onBye.and.callFake((incomingRequest: IncomingByeRequest) => {
+          beforeEach(async () => {
+            sessionAliceDelegate.onBye.mockImplementation((incomingRequest: IncomingByeRequest) => {
               incomingRequest.accept();
             });
             sessionBob.bye();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Bob's UAC sends a BYE", () => {
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^BYE ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -738,22 +740,22 @@ describe("Core UserAgentCore", () => {
           it("Alice's UAS receives a BYE and sends an 200 Ok", () => {
             expect(sessionAliceDelegate.onBye).toHaveBeenCalledTimes(1);
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Alice sends an in dialog INFO", () => {
-          beforeEach((done) => {
-            sessionBobDelegate.onInfo.and.callFake((incomingRequest: IncomingInfoRequest) => {
+          beforeEach(async () => {
+            sessionBobDelegate.onInfo.mockImplementation((incomingRequest: IncomingInfoRequest) => {
               incomingRequest.accept();
             });
             sessionAlice.info();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAC sends a INFO", () => {
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^INFO ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -761,22 +763,22 @@ describe("Core UserAgentCore", () => {
           it("Bob's UAS receives a INFO and sends an 200 Ok", () => {
             expect(sessionBobDelegate.onInfo).toHaveBeenCalledTimes(1);
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Bob sends an in dialog INFO", () => {
-          beforeEach((done) => {
-            sessionAliceDelegate.onInfo.and.callFake((incomingRequest: IncomingInfoRequest) => {
+          beforeEach(async () => {
+            sessionAliceDelegate.onInfo.mockImplementation((incomingRequest: IncomingInfoRequest) => {
               incomingRequest.accept();
             });
             sessionBob.info();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Bob's UAC sends a INFO", () => {
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^INFO ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -784,13 +786,13 @@ describe("Core UserAgentCore", () => {
           it("Alice's UAS receives a INFO and sends an 200 Ok", () => {
             expect(sessionAliceDelegate.onInfo).toHaveBeenCalledTimes(1);
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Alice sends an in dialog INVITE (re-INVITE)", () => {
-          beforeEach((done) => {
-            sessionBobDelegate.onInvite.and.callFake((incomingRequest: IncomingInviteRequest) => {
+          beforeEach(async () => {
+            sessionBobDelegate.onInvite.mockImplementation((incomingRequest: IncomingInviteRequest) => {
               // Automatically send 100 Trying to mirror current UA behavior
               incomingRequest.trying();
               incomingRequest.accept({
@@ -808,16 +810,16 @@ describe("Core UserAgentCore", () => {
                 response.ack();
               }
             };
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAC sends a INVITE and an ACK", () => {
             expect(sessionAlice.signalingState === SignalingState.Stable);
             expect(transportAlice.send).toHaveBeenCalledTimes(4);
-            expect(transportAlice.send.calls.all()[2].args[0]).toMatch(
+            expect(transportAlice.send.mock.calls[2][0]).toMatch(
               new RegExp(`^INVITE ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
-            expect(transportAlice.send.calls.all()[3].args[0]).toMatch(
+            expect(transportAlice.send.mock.calls[3][0]).toMatch(
               new RegExp(`^ACK ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -826,14 +828,14 @@ describe("Core UserAgentCore", () => {
             expect(sessionBob.signalingState === SignalingState.Stable);
             expect(sessionBobDelegate.onInvite).toHaveBeenCalledTimes(1);
             expect(transportBob.send).toHaveBeenCalledTimes(5);
-            expect(transportBob.send.calls.all()[3].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-            expect(transportBob.send.calls.all()[4].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportBob.send.mock.calls[3][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+            expect(transportBob.send.mock.calls[4][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Bob sends an in dialog INVITE (re-INVITE)", () => {
-          beforeEach((done) => {
-            sessionAliceDelegate.onInvite.and.callFake((incomingRequest: IncomingInviteRequest) => {
+          beforeEach(async () => {
+            sessionAliceDelegate.onInvite.mockImplementation((incomingRequest: IncomingInviteRequest) => {
               // Automatically send 100 Trying to mirror current UA behavior
               incomingRequest.trying();
               incomingRequest.accept({
@@ -851,16 +853,16 @@ describe("Core UserAgentCore", () => {
                 response.ack();
               }
             };
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Bob's UAC sends a INVITE and an ACK", () => {
             expect(sessionBob.signalingState === SignalingState.Stable);
             expect(transportBob.send).toHaveBeenCalledTimes(5);
-            expect(transportBob.send.calls.all()[3].args[0]).toMatch(
+            expect(transportBob.send.mock.calls[3][0]).toMatch(
               new RegExp(`^INVITE ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
-            expect(transportBob.send.calls.all()[4].args[0]).toMatch(
+            expect(transportBob.send.mock.calls[4][0]).toMatch(
               new RegExp(`^ACK ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -869,13 +871,13 @@ describe("Core UserAgentCore", () => {
             expect(sessionAlice.signalingState === SignalingState.Stable);
             expect(sessionAliceDelegate.onInvite).toHaveBeenCalledTimes(1);
             expect(transportAlice.send).toHaveBeenCalledTimes(4);
-            expect(transportAlice.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
-            expect(transportAlice.send.calls.all()[3].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 100 Trying`));
+            expect(transportAlice.send.mock.calls[3][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Alice sends an in dialog INVITE (re-INVITE)", () => {
-          beforeEach((done) => {
+          beforeEach(async () => {
             sessionAlice.invite(undefined, {
               extraHeaders: [`Contact: ${uaAlice.contact.toString()}`],
               body: { contentDisposition: "session", contentType: "application/sdp", content: "Offer" }
@@ -884,7 +886,7 @@ describe("Core UserAgentCore", () => {
                 response.ack();
               }
             };
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("should throw if attempt another before first completed", () => {
@@ -893,7 +895,7 @@ describe("Core UserAgentCore", () => {
         });
 
         describe("Alice and Bob send re-INVITE at same time (glare)", () => {
-          beforeEach((done) => {
+          beforeEach(async () => {
             sessionAlice.invite(undefined, {
               extraHeaders: [`Contact: ${uaAlice.contact.toString()}`],
               body: { contentDisposition: "session", contentType: "application/sdp", content: "Offer" }
@@ -902,17 +904,17 @@ describe("Core UserAgentCore", () => {
               extraHeaders: [`Contact: ${uaBob.contact.toString()}`],
               body: { contentDisposition: "session", contentType: "application/sdp", content: "Offer" }
             });
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAC sends an INVITE which is rejected with 491 Request Pending", () => {
             expect(sessionAlice.signalingState === SignalingState.Stable);
             expect(transportAlice.send).toHaveBeenCalledTimes(5);
-            expect(transportAlice.send.calls.all()[2].args[0]).toMatch(
+            expect(transportAlice.send.mock.calls[2][0]).toMatch(
               new RegExp(`^INVITE ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
-            expect(transportAlice.send.calls.all()[3].args[0]).toMatch(new RegExp(`^SIP/2.0 491 Request Pending`));
-            expect(transportAlice.send.calls.all()[4].args[0]).toMatch(
+            expect(transportAlice.send.mock.calls[3][0]).toMatch(new RegExp(`^SIP/2.0 491 Request Pending`));
+            expect(transportAlice.send.mock.calls[4][0]).toMatch(
               new RegExp(`^ACK ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -920,28 +922,28 @@ describe("Core UserAgentCore", () => {
           it("Bob's UAC sends an INVITE which is rejected with 491 Request Pending", () => {
             expect(sessionBob.signalingState === SignalingState.Stable);
             expect(transportBob.send).toHaveBeenCalledTimes(6);
-            expect(transportBob.send.calls.all()[3].args[0]).toMatch(
+            expect(transportBob.send.mock.calls[3][0]).toMatch(
               new RegExp(`^INVITE ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
-            expect(transportBob.send.calls.all()[4].args[0]).toMatch(new RegExp(`^SIP/2.0 491 Request Pending`));
-            expect(transportBob.send.calls.all()[5].args[0]).toMatch(
+            expect(transportBob.send.mock.calls[4][0]).toMatch(new RegExp(`^SIP/2.0 491 Request Pending`));
+            expect(transportBob.send.mock.calls[5][0]).toMatch(
               new RegExp(`^ACK ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
           });
         });
 
         describe("Alice sends an in dialog MESSAGE", () => {
-          beforeEach((done) => {
-            sessionBobDelegate.onMessage.and.callFake((incomingRequest: IncomingMessageRequest) => {
+          beforeEach(async () => {
+            sessionBobDelegate.onMessage.mockImplementation((incomingRequest: IncomingMessageRequest) => {
               incomingRequest.accept();
             });
             sessionAlice.message();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAC sends a MESSAGE", () => {
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^MESSAGE ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -949,22 +951,22 @@ describe("Core UserAgentCore", () => {
           it("Bob's UAS receives a MESSAGE and sends an 200 Ok", () => {
             expect(sessionBobDelegate.onMessage).toHaveBeenCalledTimes(1);
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Bob sends an in dialog MESSAGE", () => {
-          beforeEach((done) => {
-            sessionAliceDelegate.onMessage.and.callFake((incomingRequest: IncomingMessageRequest) => {
+          beforeEach(async () => {
+            sessionAliceDelegate.onMessage.mockImplementation((incomingRequest: IncomingMessageRequest) => {
               incomingRequest.accept();
             });
             sessionBob.message();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Bob's UAC sends a MESSAGE", () => {
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^MESSAGE ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -972,22 +974,22 @@ describe("Core UserAgentCore", () => {
           it("Alice's UAS receives a MESSAGE and sends an 200 Ok", () => {
             expect(sessionAliceDelegate.onMessage).toHaveBeenCalledTimes(1);
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Alice sends an in dialog NOTIFY", () => {
-          beforeEach((done) => {
-            sessionBobDelegate.onNotify.and.callFake((incomingRequest: IncomingNotifyRequest) => {
+          beforeEach(async () => {
+            sessionBobDelegate.onNotify.mockImplementation((incomingRequest: IncomingNotifyRequest) => {
               incomingRequest.accept();
             });
             sessionAlice.notify(undefined, { extraHeaders: ["Event: foo"] });
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAC sends a NOTIFY", () => {
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^NOTIFY ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -995,22 +997,22 @@ describe("Core UserAgentCore", () => {
           it("Bob's UAS receives a NOTIFY and sends an 200 Ok", () => {
             expect(sessionBobDelegate.onNotify).toHaveBeenCalledTimes(1);
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Bob sends an in dialog NOTIFY", () => {
-          beforeEach((done) => {
-            sessionAliceDelegate.onNotify.and.callFake((incomingRequest: IncomingNotifyRequest) => {
+          beforeEach(async () => {
+            sessionAliceDelegate.onNotify.mockImplementation((incomingRequest: IncomingNotifyRequest) => {
               incomingRequest.accept();
             });
             sessionBob.notify(undefined, { extraHeaders: ["Event: foo"] });
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Bob's UAC sends a NOTIFY", () => {
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^NOTIFY ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -1018,22 +1020,22 @@ describe("Core UserAgentCore", () => {
           it("Alice's UAS receives a NOTIFY and sends an 200 Ok", () => {
             expect(sessionAliceDelegate.onNotify).toHaveBeenCalledTimes(1);
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Alice sends an in dialog PRACK", () => {
-          beforeEach((done) => {
-            sessionBobDelegate.onPrack.and.callFake((incomingRequest: IncomingPrackRequest) => {
+          beforeEach(async () => {
+            sessionBobDelegate.onPrack.mockImplementation((incomingRequest: IncomingPrackRequest) => {
               incomingRequest.accept();
             });
             sessionAlice.prack();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAC sends a PRACK", () => {
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^PRACK ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -1041,22 +1043,22 @@ describe("Core UserAgentCore", () => {
           it("Bob's UAS receives a PRACK and sends an 200 Ok", () => {
             expect(sessionBobDelegate.onPrack).toHaveBeenCalledTimes(1);
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Bob sends an in dialog PRACK", () => {
-          beforeEach((done) => {
-            sessionAliceDelegate.onPrack.and.callFake((incomingRequest: IncomingPrackRequest) => {
+          beforeEach(async () => {
+            sessionAliceDelegate.onPrack.mockImplementation((incomingRequest: IncomingPrackRequest) => {
               incomingRequest.accept();
             });
             sessionBob.prack();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Bob's UAC sends a PRACK", () => {
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^PRACK ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -1064,22 +1066,22 @@ describe("Core UserAgentCore", () => {
           it("Alice's UAS receives a PRACK and sends an 200 Ok", () => {
             expect(sessionAliceDelegate.onPrack).toHaveBeenCalledTimes(1);
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Alice sends an in dialog REFER", () => {
-          beforeEach((done) => {
-            sessionBobDelegate.onRefer.and.callFake((incomingRequest: IncomingReferRequest) => {
+          beforeEach(async () => {
+            sessionBobDelegate.onRefer.mockImplementation((incomingRequest: IncomingReferRequest) => {
               incomingRequest.accept();
             });
             sessionAlice.refer();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAC sends a REFER", () => {
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^REFER ${uaBob.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -1087,22 +1089,22 @@ describe("Core UserAgentCore", () => {
           it("Bob's UAS receives a REFER and sends an 200 Ok", () => {
             expect(sessionBobDelegate.onRefer).toHaveBeenCalledTimes(1);
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
 
         describe("Bob sends an in dialog REFER", () => {
-          beforeEach((done) => {
-            sessionAliceDelegate.onRefer.and.callFake((incomingRequest: IncomingReferRequest) => {
+          beforeEach(async () => {
+            sessionAliceDelegate.onRefer.mockImplementation((incomingRequest: IncomingReferRequest) => {
               incomingRequest.accept();
             });
             sessionBob.refer();
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Bob's UAC sends a REFER", () => {
             expect(transportBob.send).toHaveBeenCalledTimes(4);
-            expect(transportBob.send.calls.mostRecent().args[0]).toMatch(
+            expect(transportBob.send.mock.lastCall?.[0]).toMatch(
               new RegExp(`^REFER ${uaAlice.contact.uri.toString()} SIP/2.0`)
             );
           });
@@ -1110,7 +1112,7 @@ describe("Core UserAgentCore", () => {
           it("Alice's UAS receives a REFER and sends an 200 Ok", () => {
             expect(sessionAliceDelegate.onRefer).toHaveBeenCalledTimes(1);
             expect(transportAlice.send).toHaveBeenCalledTimes(3);
-            expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
           });
         });
       });
@@ -1124,7 +1126,7 @@ describe("Core UserAgentCore", () => {
       let to: URI;
       let contact: string;
       let message: OutgoingRequestMessage;
-      let delegate: jasmine.SpyObj<Required<OutgoingRequestDelegate>>;
+      let delegate: Mocked<Required<OutgoingRequestDelegate>>;
       let request: OutgoingInviteRequest;
 
       beforeEach(() => {
@@ -1141,21 +1143,21 @@ describe("Core UserAgentCore", () => {
       });
 
       describe("Bob accepts (without delegate)", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           request = coreAlice.message(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an MESSAGE", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(1);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^MESSAGE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^MESSAGE ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
           expect(delegate.onProgress).toHaveBeenCalledTimes(0);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(0);
           expect(delegate.onTrying).toHaveBeenCalledTimes(0);
-          expect((delegate.onAccept.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(200);
+          expect((delegate.onAccept.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(200);
         });
       });
     });
@@ -1168,7 +1170,7 @@ describe("Core UserAgentCore", () => {
       let to: URI;
       let contact: string;
       let message: OutgoingRequestMessage;
-      let delegate: jasmine.SpyObj<Required<OutgoingRequestDelegate>>;
+      let delegate: Mocked<Required<OutgoingRequestDelegate>>;
       let request: OutgoingPublishRequest;
 
       beforeEach(() => {
@@ -1185,21 +1187,21 @@ describe("Core UserAgentCore", () => {
       });
 
       describe("Bob rejects (without delegate)", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           request = coreAlice.message(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an PUBLISH", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(1);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^PUBLISH ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^PUBLISH ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(0);
           expect(delegate.onProgress).toHaveBeenCalledTimes(0);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(1);
           expect(delegate.onTrying).toHaveBeenCalledTimes(0);
-          expect((delegate.onReject.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(405);
+          expect((delegate.onReject.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(405);
         });
       });
     });
@@ -1212,7 +1214,7 @@ describe("Core UserAgentCore", () => {
       let to: URI;
       let contact: string;
       let message: OutgoingRequestMessage;
-      let delegate: jasmine.SpyObj<Required<OutgoingSubscribeRequestDelegate>>;
+      let delegate: Mocked<Required<OutgoingSubscribeRequestDelegate>>;
       let request: OutgoingSubscribeRequest;
 
       beforeEach(() => {
@@ -1233,41 +1235,41 @@ describe("Core UserAgentCore", () => {
       });
 
       describe("to Bob", () => {
-        beforeEach((done) => {
+        beforeEach(async () => {
           request = coreAlice.subscribe(message);
           request.delegate = delegate;
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an SUBSCRIBE and receives rejection from Bob", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(1);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^SUBSCRIBE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^SUBSCRIBE ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(0);
           expect(delegate.onProgress).toHaveBeenCalledTimes(0);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(1);
           expect(delegate.onTrying).toHaveBeenCalledTimes(0);
-          expect((delegate.onReject.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(480);
+          expect((delegate.onReject.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(480);
         });
       });
 
       describe("to a presence server mocked up by Bob", () => {
         let subscriptionAlice: Subscription;
-        let subscriptionAliceDelegate: jasmine.SpyObj<Required<SubscriptionDelegate>>;
+        let subscriptionAliceDelegate: Mocked<Required<SubscriptionDelegate>>;
         let subscriptionAliceMessage: IncomingRequestMessage;
 
-        beforeEach((done) => {
+        beforeEach(async () => {
           // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          transportAlice.send.and.callFake((msg: string) => {
+          transportAlice.send.mockImplementation((msg: string) => {
             // console.log(`${displayNameAlice} sending...`);
             // console.log(msg);
             return Promise.resolve();
           });
           subscriptionAliceDelegate = makeMockSubscriptionDelegate();
-          subscriptionAliceDelegate.onNotify.and.callFake((notifyRequest) => {
+          subscriptionAliceDelegate.onNotify.mockImplementation((notifyRequest) => {
             notifyRequest.accept();
           });
-          delegate.onNotify.and.callFake((incomingRequest: IncomingRequestWithSubscription) => {
+          delegate.onNotify.mockImplementation((incomingRequest: IncomingRequestWithSubscription) => {
             if (incomingRequest.subscription) {
               subscriptionAlice = incomingRequest.subscription;
               subscriptionAlice.delegate = subscriptionAliceDelegate;
@@ -1333,25 +1335,25 @@ describe("Core UserAgentCore", () => {
           );
           coreBob.request(outgoingRequestMessage1);
 
-          setTimeout(() => done(), 10); // transport calls are async, so give it some time
+          await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
         });
 
         it("Alice's UAC sends an SUBSCRIBE and receives a 200 OK and a NOTIFY", () => {
           expect(transportAlice.send).toHaveBeenCalledTimes(2);
-          expect(transportAlice.send.calls.first().args[0]).toMatch(new RegExp(`^SUBSCRIBE ${ruri} SIP/2.0`));
+          expect(transportAlice.send.mock.calls[0][0]).toMatch(new RegExp(`^SUBSCRIBE ${ruri} SIP/2.0`));
           expect(delegate.onAccept).toHaveBeenCalledTimes(1);
           expect(delegate.onProgress).toHaveBeenCalledTimes(0);
           expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
           expect(delegate.onReject).toHaveBeenCalledTimes(0);
           expect(delegate.onTrying).toHaveBeenCalledTimes(0);
-          expect((delegate.onAccept.calls.first().args[0] as IncomingResponse).message.statusCode).toBe(200);
+          expect((delegate.onAccept.mock.calls[0][0] as IncomingResponse).message.statusCode).toBe(200);
         });
 
         describe("which sends a couple of NOTIFY messages", () => {
           let outgoingRequestMessage2: OutgoingRequestMessage;
           let outgoingRequestMessage3: OutgoingRequestMessage;
 
-          beforeEach((done) => {
+          beforeEach(async () => {
             // Cobble together a NOTIFY and send it from Bob's core.
             if (!(uaBob.configuration.uri instanceof URI)) {
               throw new Error("uri not instance of URI");
@@ -1394,38 +1396,34 @@ describe("Core UserAgentCore", () => {
             );
             coreBob.request(outgoingRequestMessage2);
             coreBob.request(outgoingRequestMessage3);
-            setTimeout(() => done(), 10); // transport calls are async, so give it some time
+            await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
           });
 
           it("Alice's UAS receives the NOTIFY messages and accepts them", () => {
             expect(transportAlice.send).toHaveBeenCalledTimes(4);
-            expect(transportAlice.send.calls.all()[1].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-            expect(transportAlice.send.calls.all()[2].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
-            expect(transportAlice.send.calls.all()[3].args[0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.calls[1][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.calls[2][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
+            expect(transportAlice.send.mock.calls[3][0]).toMatch(new RegExp(`^SIP/2.0 200 OK`));
             expect(delegate.onAccept).toHaveBeenCalledTimes(1);
             expect(delegate.onProgress).toHaveBeenCalledTimes(0);
             expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
             expect(delegate.onReject).toHaveBeenCalledTimes(0);
             expect(delegate.onTrying).toHaveBeenCalledTimes(0);
-            expect((delegate.onAccept.calls.mostRecent().args[0] as IncomingResponse).message.statusCode).toBe(200);
+            expect((delegate.onAccept.mock.lastCall?.[0] as IncomingResponse).message.statusCode).toBe(200);
             expect(subscriptionAliceDelegate.onNotify).toHaveBeenCalledTimes(2);
           });
 
           describe("followed by a couple of broken NOTIFY messages (bad sequence numbers)", () => {
-            beforeEach((done) => {
+            beforeEach(async () => {
               coreBob.request(outgoingRequestMessage2);
               coreBob.request(outgoingRequestMessage3);
-              setTimeout(() => done(), 10); // transport calls are async, so give it some time
+              await new Promise((resolve) => setTimeout(resolve, 10)); // transport calls are async, so give it some time
             });
 
             it("Alice's UAS receives the NOTIFY messages and rejects them", () => {
               expect(transportAlice.send).toHaveBeenCalledTimes(6);
-              expect(transportAlice.send.calls.all()[4].args[0]).toMatch(
-                new RegExp(`^SIP/2.0 500 Internal Server Error`)
-              );
-              expect(transportAlice.send.calls.all()[5].args[0]).toMatch(
-                new RegExp(`^SIP/2.0 500 Internal Server Error`)
-              );
+              expect(transportAlice.send.mock.calls[4][0]).toMatch(new RegExp(`^SIP/2.0 500 Internal Server Error`));
+              expect(transportAlice.send.mock.calls[5][0]).toMatch(new RegExp(`^SIP/2.0 500 Internal Server Error`));
               expect(delegate.onAccept).toHaveBeenCalledTimes(1);
               expect(delegate.onProgress).toHaveBeenCalledTimes(0);
               expect(delegate.onRedirect).toHaveBeenCalledTimes(0);
@@ -1464,8 +1462,8 @@ describe("Core UserAgentCore", () => {
 
       it("Alice's UAS rejects with 405 Method Not Allowed", () => {
         expect(transportAlice.send).toHaveBeenCalledTimes(1);
-        expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 405 Method Not Allowed`));
-        expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`\r\nAllow: `));
+        expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 405 Method Not Allowed`));
+        expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`\r\nAllow: `));
       });
     });
 
@@ -1479,9 +1477,7 @@ describe("Core UserAgentCore", () => {
 
       it("Alice's UAS rejects with 416 Unsupported URI Scheme", () => {
         expect(transportAlice.send).toHaveBeenCalledTimes(1);
-        expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(
-          new RegExp(`^SIP/2.0 416 Unsupported URI Scheme`)
-        );
+        expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 416 Unsupported URI Scheme`));
       });
     });
 
@@ -1495,7 +1491,7 @@ describe("Core UserAgentCore", () => {
 
       it("Alice's UAS rejects with 404 Not Found", () => {
         expect(transportAlice.send).toHaveBeenCalledTimes(1);
-        expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 404 Not Found`));
+        expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 404 Not Found`));
       });
     });
 
@@ -1513,7 +1509,7 @@ describe("Core UserAgentCore", () => {
 
       it("Alice's UAS rejects with 482 Loop Detected", () => {
         expect(transportAlice.send).toHaveBeenCalledTimes(2);
-        expect(transportAlice.send.calls.mostRecent().args[0]).toMatch(new RegExp(`^SIP/2.0 482 Loop Detected`));
+        expect(transportAlice.send.mock.lastCall?.[0]).toMatch(new RegExp(`^SIP/2.0 482 Loop Detected`));
       });
     });
   });

@@ -36,6 +36,7 @@
     "@types/jasmine": "^4.3.0",
     "@typescript-eslint/eslint-plugin": "^5.40.1",
     "@typescript-eslint/parser": "^5.40.1",
+    "@vitest/browser-playwright": "^5.1.2",
     "circular-dependency-plugin": "^5.2.2",
     "eslint": "^8.25.0",
     "eslint-config-prettier": "^8.5.0",
@@ -52,10 +53,12 @@
     "karma-webpack": "^5.0.0",
     "mock-socket": "^9.1.5",
     "peggy": "^1.2.0",
+    "playwright": "^1.66.1",
     "prettier": "^2.7.1",
     "ts-loader": "^9.4.1",
     "ts-pegjs": "^1.2.2",
     "typescript": "^4.8.4",
+    "vitest": "^5.1.2",
     "webpack": "^5.74.0",
     "webpack-cli": "^4.10.0"
   },
@@ -78,7 +81,7 @@
     "generate-grammar": "node build/grammarGenerator.cjs",
     "lint": "eslint --ext .ts .",
     "lint-fix": "eslint --ext .ts --fix .",
-    "test": "npm run build-test && karma start karma.conf.cjs --reporters mocha --browsers ChromeHeadlessFakeMediaStream --single-run",
+    "test": "npm run build-test && vitest run && karma start karma.conf.cjs --reporters mocha --browsers ChromeHeadlessFakeMediaStream --single-run",
     "test-browser": "npm run build-test && sleep 2 && (open http://localhost:9876/debug.html &) && karma start karma.conf.cjs --reporters kjhtml --no-single-run",
     "version": "sed -i '' \"s/LIBRARY_VERSION = .*/LIBRARY_VERSION = \\\"$npm_package_version\\\";/\" src/version.ts"
   }

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from "vitest";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { Grammar, NameAddrHeader, URI } from "../../../lib/grammar/index.js";
@@ -10,14 +11,14 @@ describe("Core Grammar", () => {
   function itHas(objThunk: () => any, property: string, value: any) {
     const testName = "has " + property + ": " + JSON.stringify(value);
     it(testName, () => {
-      expect(objThunk()[property]).toEqual(value);
+      expect(objThunk()[property]).toStrictEqual(value);
     });
   }
 
   function itsMethodReturns(objThunk: () => any, methodName: string, methodArg: any, expected: any) {
     const testName = methodName + '("' + methodArg + '") is ' + JSON.stringify(expected);
     it(testName, () => {
-      expect(objThunk()[methodName](methodArg)).toEqual(expected);
+      expect(objThunk()[methodName](methodArg)).toStrictEqual(expected);
     });
   }
 
@@ -28,7 +29,7 @@ describe("Core Grammar", () => {
 
     beforeEach(() => {
       contacts = Grammar.parse(contactString, "Contact");
-      expect(contacts.length).toEqual(3);
+      expect(contacts.length).toStrictEqual(3);
     });
 
     describe("first contact", () => {
@@ -43,13 +44,13 @@ describe("Core Grammar", () => {
       });
 
       it("has the display name", () => {
-        expect(c1.displayName).toEqual("Iñaki @ł€");
+        expect(c1.displayName).toStrictEqual("Iñaki @ł€");
       });
 
       it('has parameter +sip.instance set to "abCD"', () => {
         const paramName = "+sip.instance";
         expect(c1.hasParam(paramName)).toBeTruthy();
-        expect(c1.getParam(paramName)).toEqual('"abCD"');
+        expect(c1.getParam(paramName)).toStrictEqual('"abCD"');
       });
 
       it("doesn't have parameter nooo", () => {
@@ -79,15 +80,15 @@ describe("Core Grammar", () => {
 
       it("can alter display name and URI parameters", () => {
         c1.displayName = "€€€";
-        expect(c1.displayName).toEqual("€€€");
+        expect(c1.displayName).toStrictEqual("€€€");
         c1.uri.user = "+999";
-        expect(c1.uri.user).toEqual("+999");
+        expect(c1.uri.user).toStrictEqual("+999");
         c1.setParam("+sip.instance", '"zxCV"');
-        expect(c1.getParam("+SIP.instance")).toEqual('"zxCV"');
+        expect(c1.getParam("+SIP.instance")).toStrictEqual('"zxCV"');
         c1.setParam("New-Param", null);
-        expect(c1.hasParam("NEW-param")).toEqual(true);
+        expect(c1.hasParam("NEW-param")).toStrictEqual(true);
         c1.uri.setParam("New-Param", null);
-        expect(c1.toString()).toEqual(
+        expect(c1.toString()).toStrictEqual(
           '"€€€" <sip:+999@aliax.net;transport=ws;new-param>;+sip.instance="zxCV";new-param'
         );
       });
@@ -126,7 +127,7 @@ describe("Core Grammar", () => {
 
         it("can alter display name", () => {
           c2.displayName = "@ł€ĸłæß";
-          expect(c2.toString()).toEqual('"@ł€ĸłæß" <sip:bob@biloxi.com>;headerparam');
+          expect(c2.toString()).toStrictEqual('"@ł€ĸłæß" <sip:bob@biloxi.com>;headerparam');
         });
       });
     });
@@ -160,7 +161,7 @@ describe("Core Grammar", () => {
         it("can set header params and uri params", () => {
           c3.uri.setParam("newUriParam", "zxCV");
           c3.setParam("newHeaderParam", "zxCV");
-          expect(c3.toString()).toEqual("<sips:domain.com:5;newuriparam=zxCV>;newheaderparam=zxCV");
+          expect(c3.toString()).toStrictEqual("<sips:domain.com:5;newuriparam=zxCV>;newheaderparam=zxCV");
         });
       });
     });
@@ -242,11 +243,11 @@ describe("Core Grammar", () => {
   const uuidString = "f6e15cd0-17ed-11e4-8c21-0800200c9a66";
   describe("parsing a UUID", () => {
     it("returns the input for correct UUIDs", () => {
-      expect(Grammar.parse(uuidString, "uuid")).toEqual(uuidString);
+      expect(Grammar.parse(uuidString, "uuid")).toStrictEqual(uuidString);
     });
 
     it("returns -1 for incorrect UUIDs", () => {
-      expect(Grammar.parse("XXX bad UUID XXX", "uuid")).toEqual(-1);
+      expect(Grammar.parse("XXX bad UUID XXX", "uuid")).toStrictEqual(-1);
     });
   });
 
@@ -281,17 +282,17 @@ describe("Core Grammar", () => {
     it("parses the good examples", () => {
       for (let i = 0; i < goods.length; i++) {
         const parsed = Grammar.parse(goods[i], "Replaces");
-        expect(parsed).not.toEqual(-1);
-        expect(parsed.call_id).toEqual(goodIds[i]);
-        expect(parsed.replaces_from_tag).toEqual(goodFroms[i]);
-        expect(parsed.replaces_to_tag).toEqual(goodTos[i]);
-        expect(parsed.early_only || false).toEqual(i === 1 || i === 2);
+        expect(parsed).not.toStrictEqual(-1);
+        expect(parsed.call_id).toStrictEqual(goodIds[i]);
+        expect(parsed.replaces_from_tag).toStrictEqual(goodFroms[i]);
+        expect(parsed.replaces_to_tag).toStrictEqual(goodTos[i]);
+        expect(parsed.early_only || false).toStrictEqual(i === 1 || i === 2);
       }
     });
 
     it("rejects the bad examples", () => {
       for (let i = 0; i < bads.length; i++) {
-        expect(Grammar.parse(bads[i], "Replaces")).toEqual(-1);
+        expect(Grammar.parse(bads[i], "Replaces")).toStrictEqual(-1);
       }
     });
   });

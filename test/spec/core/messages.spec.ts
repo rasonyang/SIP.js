@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   IncomingRequestMessage as IncomingRequest,
@@ -31,7 +32,7 @@ describe("Core Messages", () => {
       outgoingRequest = new OutgoingRequest(method, ruri, from, to);
       expect(outgoingRequest).toBeDefined();
       expect(outgoingRequest.headers).toBeDefined(); // might want to revisit this
-      expect(outgoingRequest.ruri).toEqual(ruri);
+      expect(outgoingRequest.ruri).toStrictEqual(ruri);
       // expect(outgoingRequest.body).toBeDefined(); // and this
       // expect(outgoingRequest.extraHeaders).toBe(extraHeaders);
       // grammar.nameAddrHeaderParse got overwritten to make these two lines work
@@ -44,31 +45,31 @@ describe("Core Messages", () => {
     describe(".setHeader", () => {
       it("sets the headers headerized name property to an array of the value", () => {
         (outgoingRequest.headers as any) = {};
-        expect(outgoingRequest.headers).toEqual({});
+        expect(outgoingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         outgoingRequest.setHeader(name, value);
-        expect(outgoingRequest.headers[Utils.headerize(name)]).toEqual([value]);
+        expect(outgoingRequest.headers[Utils.headerize(name)]).toStrictEqual([value]);
       });
 
       it("sets the headers headerized name property to the array passed to it", () => {
         (outgoingRequest.headers as any) = {};
-        expect(outgoingRequest.headers).toEqual({});
+        expect(outgoingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = ["value1", "value2"];
         outgoingRequest.setHeader(name, value);
-        expect(outgoingRequest.headers[Utils.headerize(name)]).toEqual(value);
+        expect(outgoingRequest.headers[Utils.headerize(name)]).toStrictEqual(value);
       });
     });
 
     describe(".getHeader", () => {
       it("returns the header that exists", () => {
         (outgoingRequest.headers as any) = {};
-        expect(outgoingRequest.headers).toEqual({});
+        expect(outgoingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         outgoingRequest.setHeader(name, value);
-        expect(outgoingRequest.headers[Utils.headerize(name)]).toEqual([value]);
+        expect(outgoingRequest.headers[Utils.headerize(name)]).toStrictEqual([value]);
         expect(outgoingRequest.getHeader(name)).toBe(value);
       });
 
@@ -93,26 +94,26 @@ describe("Core Messages", () => {
     describe(".getHeaders", () => {
       it("returns all of the headers in an array with the given name", () => {
         (outgoingRequest.headers as any) = {};
-        expect(outgoingRequest.headers).toEqual({});
+        expect(outgoingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = ["value1", "value2"];
         outgoingRequest.setHeader(name, value);
-        expect(outgoingRequest.headers[Utils.headerize(name)]).toEqual(value);
-        expect(outgoingRequest.getHeaders(name)).toEqual(value);
+        expect(outgoingRequest.headers[Utils.headerize(name)]).toStrictEqual(value);
+        expect(outgoingRequest.getHeaders(name)).toStrictEqual(value);
       });
 
       it("returns all the headers in an array with the given name from extraHeaders if the header is not in headers", () => {
         outgoingRequest.extraHeaders = [];
         outgoingRequest.extraHeaders.push("Event: " + "extraEvent");
 
-        expect(outgoingRequest.getHeaders("event")).toEqual(["extraEvent"]);
+        expect(outgoingRequest.getHeaders("event")).toStrictEqual(["extraEvent"]);
       });
 
       it("returns an empty array if the header is not found in headers and the header is not found in extraHeaders", () => {
         outgoingRequest.extraHeaders = [];
         outgoingRequest.extraHeaders.push("Event: " + "extraEvent");
 
-        expect(outgoingRequest.getHeaders("Contact")).toEqual([]);
+        expect(outgoingRequest.getHeaders("Contact")).toStrictEqual([]);
       });
     });
 
@@ -187,46 +188,46 @@ describe("Core Messages", () => {
 
     describe(".addHeader", () => {
       it("creates the header in the headers object if it does not already exist", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingRequest.addHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
       });
 
       it("adds the header to the array in the headers object if it already exists", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value1 = "value1";
         incomingRequest.addHeader(name, value1);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value1 }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value1 }]);
         const value2 = "value2";
         incomingRequest.addHeader(name, value2);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value1 }, { raw: value2 }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value1 }, { raw: value2 }]);
       });
     });
 
     describe(".getHeader", () => {
       it("returns undefined if the header does not exist", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         expect(incomingRequest.getHeader(name)).toBeUndefined();
       });
       it("returns the value of the header that exists", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingRequest.addHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
       });
       it("returns the first header value if multiple values exist", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value1 = "value1";
         const value2 = "value2";
         incomingRequest.addHeader(name, value1);
         incomingRequest.addHeader(name, value2);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value1 }, { raw: value2 }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value1 }, { raw: value2 }]);
         expect(incomingRequest.getHeader(name)).toBe(value1);
         expect(incomingRequest.getHeader(name)).not.toBe(value2);
       });
@@ -234,45 +235,45 @@ describe("Core Messages", () => {
 
     describe(".getHeaders", () => {
       it("returns an empty array if the header does not exist", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
-        expect(incomingRequest.getHeaders(name).length).toEqual(0);
-        expect(incomingRequest.getHeaders(name)).toEqual([]);
+        expect(incomingRequest.getHeaders(name).length).toStrictEqual(0);
+        expect(incomingRequest.getHeaders(name)).toStrictEqual([]);
       });
       it("returns an array with one value if there is only one value for the header provided", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingRequest.addHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
-        expect(incomingRequest.getHeaders(name).length).toEqual(1);
-        expect(incomingRequest.getHeaders(name)).toEqual([value]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
+        expect(incomingRequest.getHeaders(name).length).toStrictEqual(1);
+        expect(incomingRequest.getHeaders(name)).toStrictEqual([value]);
       });
 
       it("returns an array with all of the values if they exist for the header provided", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value1 = "value1";
         incomingRequest.addHeader(name, value1);
         const value2 = "value2";
         incomingRequest.addHeader(name, value2);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value1 }, { raw: value2 }]);
-        expect(incomingRequest.getHeaders(name).length).toEqual(2);
-        expect(incomingRequest.getHeaders(name)).toEqual([value1, value2]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value1 }, { raw: value2 }]);
+        expect(incomingRequest.getHeaders(name).length).toStrictEqual(2);
+        expect(incomingRequest.getHeaders(name)).toStrictEqual([value1, value2]);
       });
     });
 
     describe(".hasHeader", () => {
       it("returns true if the header exists", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingRequest.addHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         expect(incomingRequest.hasHeader(name)).toBe(true);
       });
       it("returns false if the header does not exist", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         expect(incomingRequest.hasHeader(name)).toBe(false);
       });
@@ -281,47 +282,47 @@ describe("Core Messages", () => {
     describe(".parseHeader", () => {
       beforeEach(() => {
         (incomingRequest as any).logger = {};
-        (incomingRequest as any).logger.log = jasmine.createSpy("log").and.returnValue("log");
-        (incomingRequest as any).logger.warn = jasmine.createSpy("warn").and.returnValue("warn");
-        spyOn(Grammar, "parse").and.callThrough();
+        (incomingRequest as any).logger.log = vi.fn().mockReturnValue("log");
+        (incomingRequest as any).logger.warn = vi.fn().mockReturnValue("warn");
+        vi.spyOn(Grammar, "parse");
       });
 
       it("returns undefined if the header does not exist in the headers object", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         expect(incomingRequest.parseHeader(name)).toBeUndefined();
       });
       it("returns undefined if the idx is greater than the array for the header that exists", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingRequest.addHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         const index = 1;
         expect(incomingRequest.parseHeader(name, index)).toBeUndefined();
         expect(incomingRequest.getHeaders(name).length).toBeGreaterThan(index - 1);
       });
 
       it("returns the already parsed header if it exists", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "call-ID";
         const value = "hnds3k17jhd1jank84hq";
         incomingRequest.addHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         incomingRequest.parseHeader(name, 0);
-        expect((Grammar.parse as any).calls.count()).toEqual(1);
+        expect((Grammar.parse as any).mock.calls.length).toStrictEqual(1);
         expect((incomingRequest as any).logger.warn).not.toHaveBeenCalled();
         expect(incomingRequest.headers[Utils.headerize(name)][0].parsed).toBeDefined();
         expect(incomingRequest.parseHeader(name, 0)).toBe(incomingRequest.headers[Utils.headerize(name)][0].parsed);
-        expect((Grammar.parse as any).calls.count()).toEqual(1);
+        expect((Grammar.parse as any).mock.calls.length).toStrictEqual(1);
       });
 
       it("returns a newly parsed header and creates a parsed property", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "call-ID";
         const value = "hnds3k17jhd1jank84hq";
         incomingRequest.addHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         expect(incomingRequest.headers[Utils.headerize(name)][0].parsed).toBeUndefined();
         expect(incomingRequest.parseHeader(name, 0)).toBe(value);
         expect(incomingRequest.headers[Utils.headerize(name)][0].parsed).toBe(value);
@@ -330,22 +331,22 @@ describe("Core Messages", () => {
 
     describe(".setHeader", () => {
       it("adds the header if it does not alredy exist", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingRequest.setHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
       });
       it("replaces a header that already exists", () => {
-        expect(incomingRequest.headers).toEqual({});
+        expect(incomingRequest.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingRequest.setHeader(name, value);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         const newValue = "new_value";
         incomingRequest.setHeader(name, newValue);
-        expect(incomingRequest.headers[Utils.headerize(name)]).not.toEqual([{ raw: value }]);
-        expect(incomingRequest.headers[Utils.headerize(name)]).toEqual([{ raw: newValue }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).not.toStrictEqual([{ raw: value }]);
+        expect(incomingRequest.headers[Utils.headerize(name)]).toStrictEqual([{ raw: newValue }]);
       });
     });
 
@@ -385,46 +386,46 @@ describe("Core Messages", () => {
 
     describe(".addHeader", () => {
       it("creates the header in the headers object if it does not already exist", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingResponse.addHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
       });
 
       it("adds the header to the array in the headers object if it already exists", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value1 = "value1";
         incomingResponse.addHeader(name, value1);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value1 }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value1 }]);
         const value2 = "value2";
         incomingResponse.addHeader(name, value2);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value1 }, { raw: value2 }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value1 }, { raw: value2 }]);
       });
     });
 
     describe(".getHeader", () => {
       it("returns undefined if the header does not exist", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         expect(incomingResponse.getHeader(name)).toBeUndefined();
       });
       it("returns the value of the header that exists", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingResponse.addHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
       });
       it("returns the first header value if multiple values exist", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value1 = "value1";
         const value2 = "value2";
         incomingResponse.addHeader(name, value1);
         incomingResponse.addHeader(name, value2);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value1 }, { raw: value2 }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value1 }, { raw: value2 }]);
         expect(incomingResponse.getHeader(name)).toBe(value1);
         expect(incomingResponse.getHeader(name)).not.toBe(value2);
       });
@@ -432,45 +433,45 @@ describe("Core Messages", () => {
 
     describe(".getHeaders", () => {
       it("returns an empty array if the header does not exist", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
-        expect(incomingResponse.getHeaders(name).length).toEqual(0);
-        expect(incomingResponse.getHeaders(name)).toEqual([]);
+        expect(incomingResponse.getHeaders(name).length).toStrictEqual(0);
+        expect(incomingResponse.getHeaders(name)).toStrictEqual([]);
       });
       it("returns an array with one value if there is only one value for the header provided", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingResponse.addHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
-        expect(incomingResponse.getHeaders(name).length).toEqual(1);
-        expect(incomingResponse.getHeaders(name)).toEqual([value]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
+        expect(incomingResponse.getHeaders(name).length).toStrictEqual(1);
+        expect(incomingResponse.getHeaders(name)).toStrictEqual([value]);
       });
 
       it("returns an array with all of the values if they exist for the header provided", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value1 = "value1";
         incomingResponse.addHeader(name, value1);
         const value2 = "value2";
         incomingResponse.addHeader(name, value2);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value1 }, { raw: value2 }]);
-        expect(incomingResponse.getHeaders(name).length).toEqual(2);
-        expect(incomingResponse.getHeaders(name)).toEqual([value1, value2]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value1 }, { raw: value2 }]);
+        expect(incomingResponse.getHeaders(name).length).toStrictEqual(2);
+        expect(incomingResponse.getHeaders(name)).toStrictEqual([value1, value2]);
       });
     });
 
     describe(".hasHeader", () => {
       it("returns true if the header exists", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingResponse.addHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         expect(incomingResponse.hasHeader(name)).toBe(true);
       });
       it("returns false if the header does not exist", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         expect(incomingResponse.hasHeader(name)).toBe(false);
       });
@@ -478,44 +479,44 @@ describe("Core Messages", () => {
 
     describe(".parseHeader", () => {
       beforeEach(() => {
-        spyOn(Grammar, "parse").and.callThrough();
+        vi.spyOn(Grammar, "parse");
       });
 
       it("returns undefined if the header does not exist in the headers object", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         expect(incomingResponse.parseHeader(name)).toBeUndefined();
       });
       it("returns undefined if the idx is greater than the array for the header that exists", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingResponse.addHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         const index = 1;
         expect(incomingResponse.parseHeader(name, index)).toBeUndefined();
         expect(incomingResponse.getHeaders(name).length).toBeGreaterThan(index - 1);
       });
 
       it("returns the already parsed header if it exists", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "call-ID";
         const value = "hnds3k17jhd1jank84hq";
         incomingResponse.addHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         incomingResponse.parseHeader(name, 0);
-        expect((Grammar.parse as any).calls.count()).toEqual(1);
+        expect((Grammar.parse as any).mock.calls.length).toStrictEqual(1);
         expect(incomingResponse.headers[Utils.headerize(name)][0].parsed).toBeDefined();
         expect(incomingResponse.parseHeader(name, 0)).toBe(incomingResponse.headers[Utils.headerize(name)][0].parsed);
-        expect((Grammar.parse as any).calls.count()).toEqual(1);
+        expect((Grammar.parse as any).mock.calls.length).toStrictEqual(1);
       });
 
       it("returns a newly parsed header and creates a parsed property", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "call-ID";
         const value = "hnds3k17jhd1jank84hq";
         incomingResponse.addHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         expect(incomingResponse.headers[Utils.headerize(name)][0].parsed).toBeUndefined();
         expect(incomingResponse.parseHeader(name, 0)).toBe(value);
         expect(incomingResponse.headers[Utils.headerize(name)][0].parsed).toBe(value);
@@ -524,22 +525,22 @@ describe("Core Messages", () => {
 
     describe(".setHeader", () => {
       it("adds the header if it does not alredy exist", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingResponse.setHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
       });
       it("replaces a header that already exists", () => {
-        expect(incomingResponse.headers).toEqual({});
+        expect(incomingResponse.headers).toStrictEqual({});
         const name = "name";
         const value = "value";
         incomingResponse.setHeader(name, value);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: value }]);
         const newValue = "new_value";
         incomingResponse.setHeader(name, newValue);
-        expect(incomingResponse.headers[Utils.headerize(name)]).not.toEqual([{ raw: value }]);
-        expect(incomingResponse.headers[Utils.headerize(name)]).toEqual([{ raw: newValue }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).not.toStrictEqual([{ raw: value }]);
+        expect(incomingResponse.headers[Utils.headerize(name)]).toStrictEqual([{ raw: newValue }]);
       });
     });
 
