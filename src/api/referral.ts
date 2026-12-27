@@ -65,6 +65,7 @@ export class Referral {
    * the referred `Session` is linked to the new `Session`. Note that only a
    * single instance of the `Inviter` will be created and returned (if called
    * more than once a reference to the same `Inviter` will be returned every time).
+   * The options are not changed: the headers are only added to the INVITE.
    *
    * @param options - Options bucket.
    * @param modifiers - Session description handler modifiers.
@@ -75,8 +76,7 @@ export class Referral {
     }
     const targetURI = this.referTo.uri.clone();
     targetURI.clearHeaders();
-    options = options || {};
-    const extraHeaders = (options.extraHeaders || []).slice();
+    const extraHeaders = (options?.extraHeaders || []).slice();
     const replaces = this.replaces;
     if (replaces) {
       // decodeURIComponent is a holdover from 2c086eb4. Not sure that it is actually necessary
@@ -86,8 +86,9 @@ export class Referral {
     if (referredBy) {
       extraHeaders.push("Referred-By: " + referredBy);
     }
-    options.extraHeaders = extraHeaders;
-    this.inviter = this.session.userAgent._makeInviter(targetURI, options);
+    this.inviter = this.session.userAgent._makeInviter(targetURI, { ...options, extraHeaders });
+    // Replaces and Referred-By belong to this REFER, so they do not go on to the INVITE after the next one.
+    this.inviter._referralInviterOptions = { ...options, extraHeaders: options?.extraHeaders?.slice() };
     this.inviter._referred = this.session;
     this.session._referral = this.inviter;
     return this.inviter;
