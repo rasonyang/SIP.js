@@ -28,6 +28,8 @@ export interface DialogState {
   localSequenceNumber: number | undefined;
   remoteSequenceNumber: number | undefined;
   localURI: URI;
+  /** The display name for From, which may be empty. If undefined, it is the one of the user agent. */
+  localDisplayName?: string;
   remoteURI: URI;
   remoteTarget: URI;
   routeSet: Array<string>;

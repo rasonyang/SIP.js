@@ -124,6 +124,7 @@ export class Dialog {
     }
     const localURI = outgoingRequestMessage.from.uri;
     const remoteURI = outgoingRequestMessage.to.uri;
+    const localDisplayName = outgoingRequestMessage.from.displayName;
 
     // A dialog can also be in the "early" state, which occurs when it is
     // created with a provisional response, and then transition to the
@@ -143,6 +144,7 @@ export class Dialog {
       localSequenceNumber,
       remoteSequenceNumber,
       localURI,
+      localDisplayName,
       remoteURI,
       remoteTarget,
       routeSet,
@@ -453,6 +455,7 @@ export class Dialog {
     const toTag = this.remoteTag;
     const fromUri = this.localURI;
     const fromTag = this.localTag;
+    const fromDisplayName = this.dialogState.localDisplayName;
 
     // The Call-ID of the request MUST be set to the Call-ID of the dialog.
     // Requests within a dialog MUST contain strictly monotonically
@@ -536,7 +539,9 @@ export class Dialog {
         cseq,
         fromTag,
         toTag,
-        routeSet
+        routeSet,
+        // An undefined name would hide the one of the user agent.
+        ...(fromDisplayName !== undefined && { fromDisplayName })
       },
       extraHeaders,
       body
