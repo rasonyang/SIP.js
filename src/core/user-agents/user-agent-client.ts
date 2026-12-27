@@ -110,7 +110,9 @@ export class UserAgentClient implements OutgoingRequest {
       this.message.from.uri,
       this.message.to.uri,
       {
+        toDisplayName: this.message.to.displayName,
         toTag: this.message.toTag,
+        fromDisplayName: this.message.from.displayName,
         fromTag: this.message.fromTag,
         callId: this.message.callId,
         cseq: this.message.cseq
