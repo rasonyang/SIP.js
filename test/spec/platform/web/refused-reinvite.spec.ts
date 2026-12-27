@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import { applyHoldAction, applyTalkAction, holdModifier, resumeModifier } from "../../../../lib/api/broadsoft/index.js";
 import { Invitation, Inviter, Session, SessionInviteOptions, SessionState } from "../../../../lib/api/index.js";
 import { TalkAction } from "../../../../lib/extensions/broadsoft/types.js";
-import { IncomingResponse } from "../../../../lib/core/index.js";
+import { IncomingResponse, Logger } from "../../../../lib/core/index.js";
 import {
   defaultSessionDescriptionHandlerFactory,
   SessionDescriptionHandler,
@@ -42,6 +42,26 @@ describe("Refused re-INVITE with the web session description handler", () => {
     return () => (transport.send = send);
   }
 
+  /** The response which refuses an INVITE. */
+  function refusal(invite: string, statusCode: number): string {
+    const headers = ["Via", "From", "To", "Call-ID", "CSeq"].map((name) =>
+      (new RegExp(`^${name}: .*$`, "im").exec(invite) || [""])[0].trim()
+    );
+    const contact = statusCode < 400 ? ["Contact: <sip:elsewhere@example.com>"] : [];
+    return [`SIP/2.0 ${statusCode} Refused`, ...headers, ...contact, "Content-Length: 0", "", ""].join("\r\n");
+  }
+
+  /** Has each INVITE refused which matches, as a peer without video does. Returns a function to stop it. */
+  function refuse(transport: TransportFake, statusCode: number, matches = /^m=video [1-9]/m): () => void {
+    return filterSent(transport, (message) => {
+      if (!message.startsWith("INVITE ") || !matches.test(message)) {
+        return message;
+      }
+      setTimeout(() => transport.receive(refusal(message, statusCode)), 20);
+      return undefined;
+    });
+  }
+
   /** Has the next INVITE refused. */
   function refuseNext(transport: TransportFake, statusCode: number, inSameTick?: () => void): void {
     const restore = filterSent(transport, (message) => {
@@ -49,10 +69,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
         return message;
       }
       restore();
-      const headers = ["Via", "From", "To", "Call-ID", "CSeq"].map((name) =>
-        (new RegExp(`^${name}: .*$`, "im").exec(message) || [""])[0].trim()
-      );
-      const response = [`SIP/2.0 ${statusCode} Refused`, ...headers, "Content-Length: 0", "", ""].join("\r\n");
+      const response = refusal(message, statusCode);
       setTimeout(() => {
         transport.receive(response);
         inSameTick && inSameTick();
@@ -83,6 +100,7 @@ describe("Refused re-INVITE with the web session description handler", () => {
     return new Promise((resolve) => {
       const requestDelegate = {
         onAccept: (): void => resolve("accepted"),
+        onRedirect: (response: IncomingResponse): void => resolve(`refused ${response.message.statusCode}`),
         onReject: (response: IncomingResponse): void => resolve(`refused ${response.message.statusCode}`)
       };
       session.invite({ ...options, requestDelegate }).catch((error: Error) => resolve(`rejected: ${error.message}`));
@@ -369,10 +387,10 @@ describe("Refused re-INVITE with the web session description handler", () => {
       ]) {
         it(`goes on when an own re-INVITE ${own} at change ${change} of refusing an offer of the peer`, async () => {
           const video = { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: true } } };
-          const stream = await fakeMedia.get({ audio: true, video: true });
+          const get = fakeMedia.get;
           let now = (): void => expect.fail("Not waiting.");
           const moment = new Promise<void>((resolve) => (now = resolve));
-          const getMedia = vi.spyOn(fakeMedia, "get").mockImplementation(() => moment.then(() => stream));
+          const getMedia = vi.spyOn(fakeMedia, "get").mockImplementation((wanted) => moment.then(() => get(wanted)));
           let changes = 0;
           let outcome: Promise<string> | undefined = own === "is sent" ? undefined : reinvite(me, video);
           peerConnection(me).addEventListener("signalingstatechange", () => {
@@ -498,6 +516,357 @@ describe("Refused re-INVITE with the web session description handler", () => {
         refuseNext(mine.transport, 491);
         expect(await outcome((delegate) => applyTalkAction(me, TalkAction.Talk, delegate))).toBe("refused");
         expect(await outcome((delegate) => applyTalkAction(me, TalkAction.Talk, delegate))).toBe("accepted");
+      });
+
+      describe("which adds video", () => {
+        const constraints = { audio: true, video: true };
+        const video: SessionInviteOptions = {
+          sessionDescriptionHandlerOptions: { constraints }
+        } as SessionInviteOptions;
+        const holds: Array<[string, SessionInviteOptions, SessionInviteOptions]> = [
+          [
+            "by option",
+            { sessionDescriptionHandlerOptions: { hold: true } } as SessionInviteOptions,
+            { sessionDescriptionHandlerOptions: { hold: false } } as SessionInviteOptions
+          ],
+          [
+            "by modifier",
+            { sessionDescriptionHandlerModifiers: [holdModifier] },
+            { sessionDescriptionHandlerModifiers: [resumeModifier] }
+          ]
+        ];
+        const [, holdByOption] = holds[0];
+
+        const handler = (session: Session): SessionDescriptionHandler =>
+          session.sessionDescriptionHandler as SessionDescriptionHandler;
+        /** The transceivers in use. Chrome keeps one which was stopped before it had a mid. */
+        const transceivers = (session: Session): Array<RTCRtpTransceiver> =>
+          peerConnection(session)
+            .getTransceivers()
+            .filter(({ direction }) => direction !== "stopped");
+        const sent = (session: Session): Array<string> =>
+          transceivers(session)
+            .filter(({ sender }) => sender.track)
+            .map(({ sender }) => `${sender.track?.kind} ${sender.track?.readyState}`);
+        const local = (session: Session): Array<string> =>
+          handler(session)
+            .localMediaStream.getTracks()
+            .map((track) => `${track.kind} ${track.readyState}`);
+        const videoTransceivers = (session: Session): Array<RTCRtpTransceiver> =>
+          transceivers(session).filter(({ receiver }) => receiver.track.kind === "video");
+
+        /** The camera is sent: it is live, and its transceiver has a media section of its own. */
+        const sendsVideo = (session: Session): boolean =>
+          videoTransceivers(session).some(
+            ({ sender, mid, currentDirection }) =>
+              sender.track?.readyState === "live" && mid !== null && /^send/.test(currentDirection || "")
+          );
+        function lastOffer(user: { transportSendSpy: Mock }): string {
+          const messages: Array<string> = user.transportSendSpy.mock.calls.map((args) => args[0]);
+          return messages.filter((message) => message.startsWith("INVITE ")).pop() || "";
+        }
+
+        let getMedia: typeof fakeMedia.get;
+        let camera: Mock<typeof fakeMedia.get>;
+        let removed: Array<MediaStreamTrack>;
+
+        /** The camera is off, and the call has the audio it had. */
+        function expectAudioOnly(): void {
+          expect(sent(me)).toStrictEqual(["audio live"]);
+          expect(local(me)).toStrictEqual(["audio live"]);
+          expect(peerConnection(me).signalingState).toBe("stable");
+          expect(me.state).toBe(SessionState.Established);
+        }
+
+        async function expectAudioBothWays(): Promise<void> {
+          expect(await Promise.all([isHearing(me, 3000), isHearing(peer, 3000)])).toStrictEqual([true, true]);
+        }
+
+        beforeEach(() => {
+          getMedia = fakeMedia.get;
+          camera = vi.spyOn(fakeMedia, "get");
+          removed = [];
+          handler(me).localMediaStream.addEventListener("removetrack", ({ track }) => removed.push(track));
+        });
+
+        for (const statusCode of [488, 491, 302]) {
+          it(`turns the camera off after a ${statusCode}`, async () => {
+            refuse(mine.transport, statusCode);
+            const [first] = handler(me).localMediaStream.getAudioTracks();
+            expect(await reinvite(me, video)).toBe(`refused ${statusCode}`);
+            // The handler asks for both, so every upgrade replaces the microphone too. That one stays.
+            const stream: MediaStream = await camera.mock.results[0].value;
+            expect(stream.getVideoTracks()[0].readyState).toBe("ended");
+            expect(removed).toStrictEqual([first, stream.getVideoTracks()[0]]);
+            expectAudioOnly();
+            expect(handler(me).localMediaStream.getTracks()).toStrictEqual(stream.getAudioTracks());
+            await expectAudioBothWays();
+          });
+        }
+
+        for (const [how, hold, resume] of holds) {
+          it(`a peer without video accepts the hold and the resume, ${how}`, async () => {
+            refuse(mine.transport, 488);
+            await reinvite(me, video);
+            for (const [options, offered] of [
+              [hold, "sendonly"],
+              [resume, "sendrecv"]
+            ] as Array<[SessionInviteOptions, string]>) {
+              expect(await reinvite(me, options)).toBe("accepted");
+              expect(lastOffer(mine)).not.toContain("m=video");
+              expect(lastDirectionSent(mine, /^INVITE /)).toBe(offered);
+            }
+            await expectAudioBothWays();
+          });
+        }
+
+        it("the BroadSoft helpers hold and resume, and fail for no sender", async () => {
+          refuse(mine.transport, 488);
+          await reinvite(me, video);
+          const warn = vi.spyOn(Logger.prototype, "warn");
+          const outcome = (action: (delegate: SessionInviteOptions["requestDelegate"]) => Promise<void>) =>
+            new Promise<string>((resolve) => {
+              void action({ onAccept: () => resolve("accepted"), onReject: () => resolve("refused") });
+            });
+          expect(await outcome((delegate) => applyHoldAction(me, delegate))).toBe("accepted");
+          await sleep(700); // what was sent before is still being played
+          expect(await isHearing(peer, 500)).toBe(false);
+          expect(await outcome((delegate) => applyTalkAction(me, TalkAction.Talk, delegate))).toBe("accepted");
+          await expectAudioBothWays();
+          expect(warn.mock.calls.filter(([message]) => /^Failed to .* sending/.test(message))).toStrictEqual([]);
+        });
+
+        it("a second upgrade gets the camera again and is accepted", async () => {
+          const restore = refuse(mine.transport, 488);
+          await reinvite(me, video);
+          restore();
+          expect(await reinvite(me, video)).toBe("accepted");
+          expect(camera.mock.calls).toStrictEqual([[constraints], [constraints]]);
+          expect(sent(me)).toStrictEqual(["audio live", "video live"]);
+          expect(sendsVideo(me)).toBe(true);
+          expect(local(me)).toStrictEqual(["audio live", "video live"]);
+          expect(lastOffer(mine).match(/^m=video [1-9]/gm)?.length).toBe(1);
+          expect(handler(peer).remoteMediaStream.getVideoTracks().length).toBe(1);
+          await expectAudioBothWays();
+          expect(await reinvite(me, holdByOption)).toBe("accepted");
+        });
+
+        it("three refused upgrades leave nothing behind", async () => {
+          const restore = refuse(mine.transport, 488);
+          for (let i = 0; i < 3; i++) {
+            expect(await reinvite(me, video)).toBe("refused 488");
+            expectAudioOnly();
+          }
+          expect(await reinvite(me)).toBe("accepted");
+          expect(transceivers(me).length).toBe(1);
+          restore();
+          expect(await reinvite(me, video)).toBe("accepted");
+          expect(sent(me)).toStrictEqual(["audio live", "video live"]);
+          expect(sendsVideo(me)).toBe(true);
+          await expectAudioBothWays();
+        });
+
+        it("a refused upgrade with a hold leaves the call as it was", async () => {
+          const restore = refuse(mine.transport, 488);
+          const options = { constraints, hold: true };
+          expect(await reinvite(me, { sessionDescriptionHandlerOptions: options })).toBe("refused 488");
+          restore();
+          expectAudioOnly();
+          await expectAudioBothWays();
+          expect(await reinvite(peer)).toBe("accepted");
+          expect(lastDirectionSent(mine, /^SIP\/2.0 200/)).toBe("sendrecv");
+        });
+
+        it("the camera is off, and video can be asked for, inside onReject", async () => {
+          const restore = refuse(mine.transport, 488);
+          let inside: Array<string> = [];
+          const next = new Promise<string>((resolve) => {
+            const onReject = (): void => {
+              inside = sent(me);
+              restore();
+              resolve(reinvite(me, video));
+            };
+            void me.invite({ ...video, requestDelegate: { onReject } });
+          });
+          expect(await next).toBe("accepted");
+          expect(inside).toStrictEqual(["audio live"]);
+          expect(camera).toHaveBeenCalledTimes(2);
+          expect(sent(me)).toStrictEqual(["audio live", "video live"]);
+          expect(sendsVideo(me)).toBe(true);
+        });
+
+        it("turns the camera off if the re-INVITE could not be sent", async () => {
+          const deliverAck = holdBackAck(theirs.transport, mine.transport);
+          void reinvite(peer);
+          await sleep(400);
+          expect(await reinvite(me, video)).toBe(ongoing);
+          expectAudioOnly();
+          expect(removed.map(({ kind }) => kind)).toStrictEqual(["audio", "video"]);
+          deliverAck();
+          await sleep(100);
+          refuse(mine.transport, 488);
+          expect(await reinvite(me, holdByOption)).toBe("accepted");
+        });
+
+        it("turns the camera off if there is no offer, because a modifier failed", async () => {
+          const sessionDescriptionHandlerModifiers = [(): Promise<never> => Promise.reject(new Error("No offer."))];
+          expect(await reinvite(me, { ...video, sessionDescriptionHandlerModifiers })).toBe("rejected: No offer.");
+          expectAudioOnly();
+          expect(removed.map(({ kind }) => kind)).toStrictEqual(["audio", "video"]);
+          refuse(mine.transport, 488);
+          expect(await reinvite(me, holdByOption)).toBe("accepted");
+        });
+
+        it("asks for the camera again after the user had denied it", async () => {
+          camera.mockImplementationOnce(() => Promise.reject(new DOMException("Denied", "NotAllowedError")));
+          expect(await reinvite(me, video)).toBe("rejected: Denied");
+          expectAudioOnly();
+          expect(await reinvite(me, video)).toBe("accepted");
+          expect(camera).toHaveBeenCalledTimes(2);
+          expect(sent(me)).toStrictEqual(["audio live", "video live"]);
+          expect(sendsVideo(me)).toBe(true);
+        });
+
+        it("keeps a microphone which was replaced, and its constraints, but not the camera", async () => {
+          const restore = refuse(mine.transport, 488);
+          const first = handler(me).localMediaStream.getAudioTracks()[0];
+          const other = { audio: { echoCancellation: false } };
+          const options = { constraints: { ...other, video: true } } as unknown as { constraints: typeof constraints };
+          expect(await reinvite(me, { sessionDescriptionHandlerOptions: options })).toBe("refused 488");
+          const second = (await camera.mock.results[0].value).getAudioTracks()[0];
+          expect([first.readyState, second.readyState]).toStrictEqual(["ended", "live"]);
+          expect(handler(me).localMediaStream.getTracks()).toStrictEqual([second]);
+          expectAudioOnly();
+          await expectAudioBothWays();
+          // The same constraints again: the microphone is not opened a second time.
+          expect(await reinvite(me, { sessionDescriptionHandlerOptions: { constraints: other } } as never)).toBe(
+            "accepted"
+          );
+          expect(camera).toHaveBeenCalledTimes(1);
+          restore();
+          expect(await reinvite(me, { sessionDescriptionHandlerOptions: options })).toBe("accepted");
+          expect(sent(me)).toStrictEqual(["audio live", "video live"]);
+          expect(sendsVideo(me)).toBe(true);
+        });
+
+        // If the peer only sends video, addTrack() takes the transceiver there is. Otherwise it makes one of its own.
+        for (const offered of ["sendrecv", "sendonly"]) {
+          it(`goes on receiving the video which the peer offered ${offered}`, async () => {
+            const modifier = ({ type, sdp = "" }: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> =>
+              Promise.resolve({ type, sdp: sdp.replace(/(m=video[^]*?a=)sendrecv/, `$1${offered}`) });
+            expect(await reinvite(peer, { ...video, sessionDescriptionHandlerModifiers: [modifier] })).toBe("accepted");
+            peer.sessionDescriptionHandlerModifiersReInvite = [];
+            const received = handler(me).remoteMediaStream.getVideoTracks()[0];
+            expect(sent(me)).toStrictEqual(["audio live"]);
+            const now = (): unknown => videoTransceivers(me).map(({ mid, direction }) => [mid, direction]);
+            const before = now();
+            const restore = refuse(mine.transport, 488);
+            expect(await reinvite(me, video)).toBe("refused 488");
+            expectAudioOnly();
+            expect(now()).toStrictEqual(before);
+            restore();
+            expect(await reinvite(me)).toBe("accepted");
+            expect(lastOffer(mine).match(/^m=video \d/gm)?.length).toBe(1);
+            expect(handler(me).remoteMediaStream.getVideoTracks()).toStrictEqual([received]);
+            expect(received.readyState).toBe("live");
+            expect(videoTransceivers(peer)[0].currentDirection).toMatch(/^send/);
+            await expectAudioBothWays();
+            expect(await reinvite(me, video)).toBe("accepted");
+            expect(sent(me)).toStrictEqual(["audio live", "video live"]);
+            expect(sendsVideo(me)).toBe(true);
+          });
+        }
+
+        for (const outcome of ["refused 488", "accepted"]) {
+          it(`${outcome === "accepted" ? "control: " : ""}${outcome}, an upgrade whose camera came while an offer of the peer was refused`, async () => {
+            let allow = (): void => expect.fail("The camera was not asked for.");
+            const allowed = new Promise<void>((resolve) => (allow = resolve));
+            camera.mockImplementation((wanted) => allowed.then(() => getMedia(wanted)));
+            const restore = refuse(mine.transport, 488, outcome === "accepted" ? /^$^/ : undefined);
+            const own = reinvite(me, video);
+            const pc = peerConnection(me);
+            const createAnswer = pc.createAnswer;
+            pc.createAnswer = (): Promise<never> => {
+              pc.createAnswer = createAnswer;
+              return Promise.reject(new Error("No answer."));
+            };
+            expect(await reinvite(peer)).toBe("refused 488");
+            allow();
+            expect(await own).toBe(outcome);
+            restore();
+            if (outcome !== "accepted") {
+              expectAudioOnly();
+            }
+            expect(await reinvite(me, video)).toBe("accepted");
+            expect(camera).toHaveBeenCalledTimes(outcome === "accepted" ? 1 : 2);
+            expect(sent(me)).toStrictEqual(["audio live", "video live"]);
+            expect(sendsVideo(me)).toBe(true);
+          });
+        }
+
+        // Controls: they pass on main.
+        it("control: answers an offer without video after a refused upgrade, also if video is wanted", async () => {
+          const restore = refuse(mine.transport, 488);
+          await reinvite(me, video);
+          restore();
+          me.sessionDescriptionHandlerOptionsReInvite = { constraints };
+          expect(await reinvite(peer)).toBe("accepted");
+          expect(peerConnection(me).signalingState).toBe("stable");
+          expect(await reinvite(me)).toBe("accepted");
+          expect(sendsVideo(me)).toBe(true);
+        });
+
+        it("control: an accepted upgrade keeps its video when an offer of the peer cannot be parsed", async () => {
+          expect(await reinvite(me, video)).toBe("accepted");
+          const restore = filterSent(theirs.transport, (message) =>
+            message.startsWith("INVITE ") ? message.replace(/^o=/m, "q=") : message
+          );
+          expect(await reinvite(peer)).toBe("refused 488");
+          restore();
+          expect(local(me)).toStrictEqual(["audio live", "video live"]);
+          expect(sendsVideo(me)).toBe(true);
+        });
+
+        it("control: an accepted upgrade keeps its video, also when a later hold is refused", async () => {
+          expect(await reinvite(me, video)).toBe("accepted");
+          const restore = refuse(mine.transport, 491, /./);
+          expect(await reinvite(me, holdByOption)).toBe("refused 491");
+          restore();
+          expect(sent(me)).toStrictEqual(["audio live", "video live"]);
+          expect(local(me)).toStrictEqual(["audio live", "video live"]);
+          expect(removed.map(({ kind }) => kind)).toStrictEqual(["audio"]);
+          expect(await reinvite(me)).toBe("accepted");
+          expect(lastOffer(mine)).toMatch(/^m=video [1-9]/m);
+          await expectAudioBothWays();
+        });
+
+        it("control: a peer which only rejects the video section is no refusal", async () => {
+          peer.sessionDescriptionHandlerModifiersReInvite = [
+            ({ type, sdp = "" }): Promise<RTCSessionDescriptionInit> =>
+              Promise.resolve({
+                type,
+                sdp: type === "offer" ? sdp : sdp.replace(/m=video \d+/, "m=video 0").replace("BUNDLE 0 1", "BUNDLE 0")
+              })
+          ];
+          expect(await reinvite(me, video)).toBe("accepted");
+          expect(peerConnection(me).currentRemoteDescription?.sdp).toContain("m=video 0 ");
+          expect(local(me)).toStrictEqual(["audio live", "video live"]);
+          refuse(mine.transport, 488);
+          expect(await reinvite(me, holdByOption)).toBe("accepted");
+          expect(lastOffer(mine)).toMatch(/^m=video 0 /m);
+        });
+
+        it("control: a refused re-INVITE with other audio constraints keeps the new microphone", async () => {
+          const restore = refuse(mine.transport, 491, /./);
+          const options = { constraints: { audio: { echoCancellation: false } } } as never;
+          expect(await reinvite(me, { sessionDescriptionHandlerOptions: options })).toBe("refused 491");
+          restore();
+          expect(camera).toHaveBeenCalledTimes(1);
+          expectAudioOnly();
+          expect(await reinvite(me, { sessionDescriptionHandlerOptions: options })).toBe("accepted");
+          expect(camera).toHaveBeenCalledTimes(1);
+          await expectAudioBothWays();
+        });
       });
     });
   }

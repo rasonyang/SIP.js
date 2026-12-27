@@ -28,7 +28,10 @@ export function pauseSendingWhileHeld(session: Session): void {
     }
     // If the re-INVITE has been refused, the session has restored the prior options by now.
     const hold = (session.sessionDescriptionHandlerOptionsReInvite as { hold?: boolean }).hold === true;
-    peerConnection.getTransceivers().forEach(({ sender, currentDirection }) => {
+    peerConnection.getTransceivers().forEach(({ sender, direction, currentDirection }) => {
+      if (direction === "stopped") {
+        return;
+      }
       // The application may have resumed the call with resumeModifier, which leaves the option in force.
       const held = hold && currentDirection !== "sendrecv";
       const parameters = sender.getParameters();

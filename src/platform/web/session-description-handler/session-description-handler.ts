@@ -11,6 +11,7 @@ import { PeerConnectionDelegate } from "./peer-connection-delegate.js";
 
 type ResolveFunction = () => void;
 type RejectFunction = (reason: Error) => void;
+type PriorMedia = { constraints: MediaStreamConstraints | undefined; tracks: Array<MediaStreamTrack> };
 
 /**
  * A base class implementing a WebRTC session description handler for sip.js.
@@ -45,6 +46,8 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
   private iceGatheringCompleteReject: RejectFunction | undefined;
   private localMediaStreamConstraints: MediaStreamConstraints | undefined;
   private onDataChannel: ((dataChannel: RTCDataChannel) => void) | undefined;
+  /** The media before the most recent own offer in an established call. */
+  private priorMedia: PriorMedia | undefined;
   /** The direction of each transceiver before the most recent call to getDescription() changed it. */
   private priorDirections: Array<RTCRtpTransceiverDirection> = [];
   private rejectRollback: RejectFunction | undefined;
@@ -272,12 +275,22 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
         ? this.sessionDescriptionHandlerConfiguration?.iceGatheringTimeout
         : options?.iceGatheringTimeout;
 
+    const isOwnReoffer =
+      this._peerConnection.signalingState === "stable" && this._peerConnection.currentLocalDescription !== null;
+    const priorMedia = isOwnReoffer
+      ? { constraints: this.localMediaStreamConstraints, tracks: this._localMediaStream.getTracks() }
+      : undefined;
+
     return this.getLocalMediaStream(options)
+      .then(() => {
+        this.priorMedia = priorMedia;
+      })
       .then(() => this.updateDirection(options))
       .then(() => this.createDataChannel(options))
       .then(() => this.createLocalOfferOrAnswer(options))
       .then((sessionDescription) => this.applyModifiers(sessionDescription, modifiers))
       .then((sessionDescription) => this.setLocalSessionDescription(sessionDescription))
+      .then(() => this.offerRemainingTransceivers(options, modifiers))
       .then(() => this.waitForIceGatheringComplete(iceRestart, iceTimeout))
       .then(() => this.getLocalSessionDescription())
       .then((sessionDescription) => {
@@ -288,6 +301,7 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
       })
       .catch((error) => {
         this.logger.error("SessionDescriptionHandler.getDescription failed - " + error);
+        this.takeBackMedia(priorMedia);
         throw error;
       });
   }
@@ -331,12 +345,18 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
    * Rolls back the current local/remote offer to the prior stable state, media included.
    * @remarks
    * Does nothing if there is no offer to roll back.
+   * Local tracks which an own offer added to an established call are stopped and removed.
    */
   public rollbackDescription(): Promise<void> {
     this.logger.debug("SessionDescriptionHandler.rollbackDescription");
+    const isOwnOffer = this._peerConnection?.signalingState === "have-local-offer";
     // The operations pending on a peer connection never settle once it is closed.
     return Promise.race([
-      this.rollbackPeerConnection(),
+      this.rollbackPeerConnection().then(() => {
+        if (isOwnOffer) {
+          this.takeBackMedia(this.priorMedia);
+        }
+      }),
       new Promise<void>((resolve, reject) => (this.rejectRollback = reject))
     ]);
   }
@@ -566,7 +586,10 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
       if (kind !== "audio" && kind !== "video") {
         throw new Error(`Unknown new track kind ${kind}.`);
       }
-      const sender = pc.getSenders().find((sender) => sender.track && sender.track.kind === kind);
+      // The sender of a stopped transceiver keeps its track, but cannot be used again.
+      const sender = pc
+        .getTransceivers()
+        .find(({ direction, sender }) => direction !== "stopped" && sender.track?.kind === kind)?.sender;
       if (sender) {
         trackUpdates.push(
           new Promise<void>((resolve) => {
@@ -934,6 +957,69 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
       }
     });
     return this.iceGatheringCompletePromise;
+  }
+
+  /**
+   * Repeats the offer until each transceiver in use has a media section.
+   * @remarks
+   * Chromium never drops a transceiver which was stopped before it was negotiated, and gives the first new media section
+   * of its kind to it. That section is then offered with port 0, and the next one goes to the next transceiver.
+   */
+  private async offerRemainingTransceivers(
+    options?: SessionDescriptionHandlerOptions,
+    modifiers?: Array<SessionDescriptionHandlerModifier>
+  ): Promise<void> {
+    const peerConnection = this._peerConnection;
+    if (peerConnection?.signalingState !== "have-local-offer") {
+      return;
+    }
+    const isStopped = ({ direction }: RTCRtpTransceiver): boolean => direction === "stopped";
+    const isLeftOut = (transceiver: RTCRtpTransceiver): boolean => !isStopped(transceiver) && transceiver.mid === null;
+    // Limited, since a modifier may be what leaves the media section out.
+    let rounds = peerConnection.getTransceivers().filter(isStopped).length;
+    while (rounds-- > 0 && peerConnection.getTransceivers().some(isLeftOut)) {
+      const offer = await peerConnection.createOffer(options?.offerOptions);
+      await this.setLocalSessionDescription(await this.applyModifiers(offer, modifiers));
+    }
+  }
+
+  /**
+   * Takes back the tracks which a failed own offer added. A track which was replaced has been stopped, so its
+   * replacement stays, with its constraints.
+   * @param prior - The media before that offer, undefined if it was no own offer in an established call.
+   */
+  private takeBackMedia(prior: PriorMedia | undefined): void {
+    const peerConnection = this._peerConnection;
+    if (!prior || !peerConnection) {
+      return;
+    }
+    const constraints = { ...this.localMediaStreamConstraints };
+    for (const kind of ["audio", "video"] as const) {
+      const isKind = (track: MediaStreamTrack): boolean => track.kind === kind;
+      const priorTrack = prior.tracks.find(isKind);
+      const track = this._localMediaStream.getTracks().find(isKind);
+      if (track && priorTrack && track !== priorTrack) {
+        continue;
+      }
+      constraints[kind] = prior.constraints?.[kind];
+      if (!track || priorTrack) {
+        continue;
+      }
+      track.stop();
+      const transceiver = peerConnection.getTransceivers().find(({ sender }) => sender.track === track);
+      if (transceiver?.mid === null) {
+        // Made for this offer. Without its track, addTrack() would choose it again and fail, so the track stays on it.
+        transceiver.stop();
+      } else if (transceiver) {
+        // It carries the media of the peer, so it stays as it was. removeTrack() changes the direction.
+        const { direction } = transceiver;
+        peerConnection.removeTrack(transceiver.sender);
+        transceiver.direction = direction;
+      }
+      this._localMediaStream.removeTrack(track);
+      SessionDescriptionHandler.dispatchRemoveTrackEvent(this._localMediaStream, track);
+    }
+    this.localMediaStreamConstraints = constraints;
   }
 
   /**
