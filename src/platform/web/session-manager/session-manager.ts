@@ -1045,6 +1045,7 @@ export class SessionManager {
         case SessionState.Establishing:
           break;
         case SessionState.Established:
+          this.watchHold(session);
           this.setupLocalMedia(session);
           this.setupRemoteMedia(session);
           if (this.delegate && this.delegate.onCallAnswered) {
@@ -1513,6 +1514,48 @@ export class SessionManager {
         });
       };
     }
+  }
+
+  /**
+   * Notices a hold or a resume which was not started with hold() or unhold(), but with Session.invite().
+   * @param session - The established session to watch.
+   */
+  private watchHold(session: Session): void {
+    const sessionDescriptionHandler = session.sessionDescriptionHandler;
+    if (!(sessionDescriptionHandler instanceof SessionDescriptionHandler)) {
+      return; // no peer connection to watch
+    }
+    const peerConnection = sessionDescriptionHandler.peerConnection;
+    // Not the same as `held`, which setHold() sets before its re-INVITE is accepted.
+    let wasHeld = false;
+    peerConnection?.addEventListener("signalingstatechange", () => {
+      const managedSession = this.sessionManaged(session);
+      if (!managedSession || peerConnection.signalingState !== "stable") {
+        return;
+      }
+      // If the re-INVITE has been refused, the session has restored the prior options by now.
+      const options: SessionDescriptionHandlerOptions = session.sessionDescriptionHandlerOptionsReInvite;
+      // The application may have resumed the call with a modifier, which leaves the option in force.
+      const held =
+        options.hold === true &&
+        !peerConnection.getTransceivers().some(({ currentDirection }) => currentDirection === "sendrecv");
+      if (held === wasHeld) {
+        return;
+      }
+      wasHeld = held;
+      if (held === managedSession.held) {
+        return; // started by setHold(), which reports it
+      }
+      managedSession.held = held;
+      this.enableReceiverTracks(session, !held);
+      this.enableSenderTracks(session, !held && !managedSession.muted);
+      // The session finishes the re-INVITE after this event, and only then can the delegate send the next one.
+      setTimeout(() => {
+        if (this.sessionExists(session)) {
+          this.delegate?.onCallHold?.(session, held);
+        }
+      }, 0);
+    });
   }
 
   /**

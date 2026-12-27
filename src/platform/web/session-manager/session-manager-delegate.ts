@@ -40,6 +40,9 @@ export interface SessionManagerDelegate {
    * Called when a call is put on hold or taken off hold.
    * @remarks
    * Callback for handling re-INVITE responses.
+   * Called once for each request of `hold()` and `unhold()`, with the old state if it was refused or redirected.
+   * Also called once for each change which was made in another way, for example with the BroadSoft helpers or with
+   * `Session.invite()` and the option `hold`. Not called when the peer holds the call.
    */
   onCallHold?(session: Session, held: boolean): void;
 
