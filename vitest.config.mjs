@@ -5,7 +5,7 @@ const common = { restoreMocks: true, testTimeout: 10000, hookTimeout: 10000 };
 // The specs which need WebRTC, and so a browser.
 const webrtc = [
   "test/spec/extensions/broadsoft/sip-messages-media.spec.ts",
-  "test/spec/platform/web/{broadsoft-hold-talk,redirected-reinvite,refused-reinvite,session-description-handler}.spec.ts"
+  "test/spec/platform/web/{broadsoft-hold-talk,redirected-reinvite,refused-reinvite,session-description-handler,session-manager-hold}.spec.ts"
 ];
 
 export default defineConfig({

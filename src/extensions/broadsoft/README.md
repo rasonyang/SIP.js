@@ -209,8 +209,13 @@ enum HoldAction {
   ringing call there is no re-INVITE, so the delegate is not called.
 - Both add the `hold` option to the options set for the session and its
   re-INVITEs, and clear the modifiers set for re-INVITEs.
-- While the call is held no media is sent. The tracks are not disabled for that,
-  so a mute of the user stays as it is.
+- While the call is held no media is sent. The helpers do not disable the tracks
+  for that, so a mute of the user stays as it is.
+- On a call of a `SessionManager` they can be mixed with its `hold()` and
+  `unhold()`. It notices their hold and resume: `isHeld()` is right, `onCallHold`
+  is called for each change, and the tracks are disabled during the hold, as for
+  its own. A mute set with `mute()` survives that; a track which the application
+  has disabled itself is enabled by the resume.
 - To send a re-INVITE with options of your own during a hold, merge them with
   those in force. `Session.invite()` replaces the options as a whole, and without
   `hold` the call is resumed:
