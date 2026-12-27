@@ -35,6 +35,12 @@ export class Inviter extends Session {
   public _referred: Session | undefined;
 
   /**
+   * What the application gave, for the INVITE which follows a REFER. Public so that a Referral can set it.
+   * @internal
+   */
+  public _referralInviterOptions: InviterOptions | undefined;
+
+  /**
    * Logger.
    */
   protected logger: Logger;
@@ -138,7 +144,8 @@ export class Inviter extends Session {
 
     // Session parent properties
     this._contact = contact;
-    this._referralInviterOptions = inviterOptions;
+    // Without the headers added above. The Inviter which follows a REFER adds its own.
+    this._referralInviterOptions = { ...options, extraHeaders: options.extraHeaders?.slice() };
 
     // Modifiers and options for initial INVITE transaction
     if (options.sessionDescriptionHandlerModifiers) {
