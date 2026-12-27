@@ -18,6 +18,7 @@ A fork of [onsip/SIP.js](https://github.com/onsip/SIP.js), maintained on its own
 
 ## Rules
 
+- Audio first: in principle the library is for audio calls, and video has low priority. Rank, scope and test work by what it does to audio calls. A fix which only concerns video comes last, and there are no new video features.
 - Keep the public API compatible, including paths such as `sip.js/lib/api/...`, which applications import directly. What is deprecated is removed in a major release, with its replacement in `CHANGELOG.md`.
 - The library is for browsers only: Chrome, Edge and Safari. No CommonJS build, and no code for other browsers.
 - No runtime dependencies, and no side effects on import.
