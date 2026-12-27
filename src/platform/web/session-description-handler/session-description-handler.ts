@@ -45,6 +45,8 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
   private iceGatheringCompleteResolve: ResolveFunction | undefined;
   private iceGatheringCompleteReject: RejectFunction | undefined;
   private localMediaStreamConstraints: MediaStreamConstraints | undefined;
+  /** True if the media being fetched is for an own offer in an established call. */
+  private isMediaForReoffer = false;
   private onDataChannel: ((dataChannel: RTCDataChannel) => void) | undefined;
   /** The media before the most recent own offer in an established call. */
   private priorMedia: PriorMedia | undefined;
@@ -281,7 +283,12 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
       ? { constraints: this.localMediaStreamConstraints, tracks: this._localMediaStream.getTracks() }
       : undefined;
 
-    return this.getLocalMediaStream(options)
+    const localMediaStream = this.getLocalMediaStream(options);
+    if (isOwnReoffer) {
+      this.isMediaForReoffer = true;
+    }
+
+    return localMediaStream
       .then(() => {
         this.priorMedia = priorMedia;
       })
@@ -555,6 +562,7 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
     }
 
     this.localMediaStreamConstraints = constraints;
+    this.isMediaForReoffer = false;
     return this.mediaStreamFactory(constraints, this, options).then((mediaStream) =>
       this.setLocalMediaStream(mediaStream)
     );
@@ -622,10 +630,20 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
             this.logger.debug(`SessionDescriptionHandler.setLocalMediaStream - adding sender ${kind} track`);
             resolve();
           }).then(() => {
+            // For example one which only receives the video of the peer. addTrack() takes it if it can.
+            const hasTransceiverToReuse = pc
+              .getTransceivers()
+              .some(({ receiver, sender }) => receiver.track.kind === kind && !sender.track);
             // Review: could make streamless tracks a configurable option?
             // https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/addTrack#Usage_notes
             try {
-              pc.addTrack(newTrack, localStream);
+              if (this.isMediaForReoffer && !hasTransceiverToReuse) {
+                // Chromium gives a media section which the peer offers to a transceiver of addTrack(), even to one which
+                // was stopped since our offer was refused. It does not do so with a transceiver of addTransceiver().
+                pc.addTransceiver(newTrack, { streams: [localStream] });
+              } else {
+                pc.addTrack(newTrack, localStream);
+              }
             } catch (error) {
               this.logger.error(`SessionDescriptionHandler.setLocalMediaStream - failed to add sender ${kind} track`);
               throw error;
@@ -977,9 +995,15 @@ export class SessionDescriptionHandler implements SessionDescriptionHandlerDefin
     const isLeftOut = (transceiver: RTCRtpTransceiver): boolean => !isStopped(transceiver) && transceiver.mid === null;
     // Limited, since a modifier may be what leaves the media section out.
     let rounds = peerConnection.getTransceivers().filter(isStopped).length;
-    while (rounds-- > 0 && peerConnection.getTransceivers().some(isLeftOut)) {
-      const offer = await peerConnection.createOffer(options?.offerOptions);
-      await this.setLocalSessionDescription(await this.applyModifiers(offer, modifiers));
+    try {
+      while (rounds-- > 0 && peerConnection.getTransceivers().some(isLeftOut)) {
+        const offer = await peerConnection.createOffer(options?.offerOptions);
+        await this.setLocalSessionDescription(await this.applyModifiers(offer, modifiers));
+      }
+    } catch (error) {
+      // The offer before is applied, and the session does not roll back if it gets none.
+      await this.rollbackDescription();
+      throw error;
     }
   }
 

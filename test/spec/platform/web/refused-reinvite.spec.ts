@@ -804,7 +804,55 @@ describe("Refused re-INVITE with the web session description handler", () => {
           });
         }
 
+        it("the call goes on if the offer of a second upgrade fails when it is repeated", async () => {
+          const restore = refuse(mine.transport, 491);
+          await reinvite(me, video);
+          restore();
+          let offers = 0;
+          const modifier = (description: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> =>
+            ++offers === 2 ? Promise.reject(new Error("No second offer.")) : Promise.resolve(description);
+          expect(await reinvite(me, { ...video, sessionDescriptionHandlerModifiers: [modifier] })).toBe(
+            "rejected: No second offer."
+          );
+          expectAudioOnly();
+          await expectAudioBothWays();
+          expect(await reinvite(peer)).toBe("accepted");
+          expect(await reinvite(me, holdByOption)).toBe("accepted");
+          expect(lastOffer(mine)).not.toContain("m=video");
+        });
+
+        for (const wanted of [false, true]) {
+          it(`${wanted ? "control: " : ""}the peer can add video after a refused upgrade, ${wanted ? "and gets ours" : "without ours"}`, async () => {
+            const restore = refuse(mine.transport, 491);
+            await reinvite(me, video);
+            restore();
+            if (wanted) {
+              me.sessionDescriptionHandlerOptionsReInvite = { constraints };
+            }
+            for (let i = 0; i < 2; i++) {
+              expect(await reinvite(peer, video)).toBe("accepted");
+              expect(videoTransceivers(me).map(({ currentDirection }) => currentDirection)).toStrictEqual(["sendrecv"]);
+              expect(sendsVideo(peer)).toBe(true);
+              expect(sendsVideo(me)).toBe(wanted);
+            }
+            expect(handler(me).remoteMediaStream.getVideoTracks().length).toBe(1);
+            expect(await reinvite(me, video)).toBe("accepted");
+            expect(sendsVideo(me)).toBe(true);
+            await expectAudioBothWays();
+          });
+        }
+
         // Controls: they pass on main.
+        it("control: an upgrade uses the transceiver on which the peer only sends video", async () => {
+          const modifier = ({ type, sdp = "" }: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> =>
+            Promise.resolve({ type, sdp: sdp.replace(/(m=video[^]*?a=)sendrecv/, "$1sendonly") });
+          expect(await reinvite(peer, { ...video, sessionDescriptionHandlerModifiers: [modifier] })).toBe("accepted");
+          peer.sessionDescriptionHandlerModifiersReInvite = [];
+          expect(await reinvite(me, video)).toBe("accepted");
+          expect(lastOffer(mine).match(/^m=video /gm)?.length).toBe(1);
+          expect(sendsVideo(me)).toBe(true);
+        });
+
         it("control: answers an offer without video after a refused upgrade, also if video is wanted", async () => {
           const restore = refuse(mine.transport, 488);
           await reinvite(me, video);
