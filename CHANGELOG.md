@@ -2,6 +2,37 @@
 
 This fork is maintained on its own and has versions of its own, starting with `0.22.0`. It is released on GitHub only, see [RELEASE.md](RELEASE.md).
 
+## 1.0.1
+
+Fixes since `1.0.0`. No option, name or path has changed, so an application which runs with `1.0.0` needs no change.
+
+### Fixed
+
+- With `keepAliveInterval` set, a connection which dies without a `close` event is reported as lost: if a keep-alive is not answered within `keepAliveDebounce` seconds, 10 by default, `onDisconnect` is called with an error, and the application can reconnect. **This needs a server which answers the keep-alive with a single CRLF.** With one which never does, nothing changes. `SessionManager` ends its calls on such an error, as on every other loss of the connection. ([#60](https://github.com/rasonyang/SIP.js/issues/60))
+- `SessionManager` notices a hold or a resume which it did not start, for example one of the BroadSoft helpers: `isHeld()` is right, `onCallHold` is called for each change, and `hold()` and `unhold()` can be mixed with the helpers. ([#10](https://github.com/rasonyang/SIP.js/issues/10))
+- An anonymous call no longer gives the caller's name away in the requests after the first INVITE. Every request of a call which the application starts has the display name of the first INVITE in From, also one set with `from.displayName`. ([#55](https://github.com/rasonyang/SIP.js/issues/55))
+- The INVITE after a REFER has `Contact` and `Allow` once, and `Replaces` and `Referred-By` of an earlier REFER no longer go on to the next one. `makeInviter()` does not change the options it gets. ([#56](https://github.com/rasonyang/SIP.js/issues/56))
+- After a refused upgrade to video the camera is released, and later offers have audio only. Video can be asked for again. ([#7](https://github.com/rasonyang/SIP.js/issues/7))
+
+### Changed
+
+- The default `User-Agent` header is `SIP.js/1.0.1`.
+
+### Known issues
+
+None of them is new, `1.0.0` has them too.
+
+- [#8](https://github.com/rasonyang/SIP.js/issues/8): audio is lost when video in the first media section is removed or paused.
+- [#50](https://github.com/rasonyang/SIP.js/issues/50): a `Publisher` throws an error which the application cannot catch when a response does not fit its state, for example the second of two refused ones.
+- [#61](https://github.com/rasonyang/SIP.js/issues/61): a re-INVITE of the peer which arrives while our own is being prepared can end the call, or leave it without audio.
+- [#65](https://github.com/rasonyang/SIP.js/issues/65): **a muted or held call is heard again** after a re-INVITE which opens a new microphone, for example with other audio constraints or with video. `isMuted()` is still `true`.
+- [#66](https://github.com/rasonyang/SIP.js/issues/66): **a transfer gives the address of an anonymous caller away**, in `Referred-By`.
+- [#67](https://github.com/rasonyang/SIP.js/issues/67): **the peer can put headers of its own into the INVITE after its REFER.** To avoid it, set `onRefer` in the delegate of the session, and reject the referral if `replaces` contains `%0D` or `%0A`, in either case, or cannot be decoded, or if `referredBy` contains a CR or LF.
+- [#68](https://github.com/rasonyang/SIP.js/issues/68), [#69](https://github.com/rasonyang/SIP.js/issues/69): the INVITE after a REFER still has the `Replaces` and the `to` which the application gave for the first call. To avoid it, set `onRefer`, and pass options without them to `makeInviter()`.
+- [#70](https://github.com/rasonyang/SIP.js/issues/70): `SessionManager` can report DTMF for the wrong call if two sessions have the same delegate object.
+- [#71](https://github.com/rasonyang/SIP.js/issues/71): a cancelled call still rings at the callee if the 401 or 407 arrives after `cancel()`.
+- [#74](https://github.com/rasonyang/SIP.js/issues/74): a refused re-INVITE, for example a hold, ends the call if the peer has rejected its video section before.
+
 ## 1.0.0
 
 One fix since `0.23.0`. No option, name or path has changed, so an application which runs with `0.23.0` needs no change. From `0.22.0`, see also what `0.23.0` removed.
