@@ -41,6 +41,8 @@ export class Transport implements TransportDefinition {
 
   private keepAliveInterval: number | undefined;
   private keepAliveDebounceTimeout: number | undefined;
+  /** True if the server has answered a keep-alive on the current connection. */
+  private keepAliveAnswered = false;
 
   private logger: Logger;
   private transitioningState = false;
@@ -230,6 +232,7 @@ export class Transport implements TransportDefinition {
       ws.addEventListener("open", (ev: Event) => this.onWebSocketOpen(ev, ws));
       ws.addEventListener("message", (ev: MessageEvent) => this.onWebSocketMessage(ev, ws));
       this._ws = ws;
+      this.keepAliveAnswered = false; // it may be another server
     } catch (error) {
       this._ws = undefined;
       this.logger.error("WebSocket construction failed.");
@@ -412,9 +415,14 @@ export class Transport implements TransportDefinition {
     const data = ev.data;
     let finishedData: string;
 
-    // CRLF Keep Alive response from server. Clear our keep alive timeout.
+    // Whatever arrives shows that the connection is alive.
+    this.clearKeepAliveTimeout();
+
+    // CRLF Keep Alive from server. A single CRLF answers ours, a double one is a keep-alive of the server itself.
     if (/^(\r\n)+$/.test(data)) {
-      this.clearKeepAliveTimeout();
+      if (data === "\r\n") {
+        this.keepAliveAnswered = true;
+      }
       if (this.configuration.traceSip === true) {
         this.logger.log("Received WebSocket message with CRLF Keep Alive response");
       }
@@ -632,10 +640,6 @@ export class Transport implements TransportDefinition {
     this.transitioningState = false;
   }
 
-  // TODO: Review "KeepAlive Stuff".
-  // It is not clear if it works and there are no tests for it.
-  // It was blindly lifted the keep alive code unchanged from earlier transport code.
-  //
   // From the RFC...
   //
   // SIP WebSocket Clients and Servers may keep their WebSocket
@@ -675,9 +679,28 @@ export class Transport implements TransportDefinition {
 
     this.keepAliveDebounceTimeout = setTimeout(() => {
       this.clearKeepAliveTimeout();
+      // A server which has never answered may not support keep-alives, so its silence means nothing.
+      if (this.keepAliveAnswered) {
+        this.onKeepAliveLost();
+      }
     }, this.configuration.keepAliveDebounce * 1000);
 
     return this.send("\r\n\r\n");
+  }
+
+  /**
+   * The connection is lost. Do not wait for the "close" event of the WebSocket, which may come late or never.
+   */
+  private onKeepAliveLost(): void {
+    const message = `Keep-alive not answered ${this.server}`;
+    this.logger.warn(message);
+
+    // Clear our web socket first, so its events are ignored from now on
+    const ws = this._ws;
+    this._ws = undefined;
+    ws?.close(1000);
+
+    this.transitionState(TransportState.Disconnected, new Error(message));
   }
 
   /**
