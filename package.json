@@ -2,7 +2,7 @@
   "name": "sip.js",
   "title": "SIP.js",
   "description": "A SIP library for JavaScript",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "main": "./lib/index.js",
   "files": [
